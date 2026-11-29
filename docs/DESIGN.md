@@ -279,8 +279,8 @@ See [PRIOR_ART.md](PRIOR_ART.md) for the survey.
 
 ## 13. Compatibility
 
-In 0.x, flags and output formats can change between minor versions. A changelog
-will record changes from the first public release. From 1.0, the exit-code contract, the CLI
+In 0.x, flags and output formats can change between minor versions. [CHANGELOG.md](../CHANGELOG.md)
+records them. From 1.0, the exit-code contract, the CLI
 flags and the JSON schema follow semantic versioning.
 
 ## 14. Unresolved questions

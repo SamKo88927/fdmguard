@@ -9,7 +9,7 @@ adding joints) is a trade-off. Always include *"keep the original author's
 geometry unchanged"* as an option, compare all options in one table, and let a
 human decide.
 
-fdmguard is a small Python CLI/library plus a [Claude Code skill](skills/fdmguard/SKILL.md).
+fdmguard is a small Python CLI/library plus a [Claude Code skill](https://github.com/SamKo88927/fdmguard/blob/main/skills/fdmguard/SKILL.md).
 It stops an AI agent (or a person) from "optimising a 3D-printed part for
 printability" in ways that break the assembly.
 
@@ -39,7 +39,7 @@ The same part standing on a face had 127 mm² of contact, a rounder bearing bore
 (axis vertical) and 21.5% support, and that was the right choice. `stability`
 catches this.
 
-![Overlap vs insertion step](docs/insertion_sweep.png)
+![Overlap vs insertion step](https://raw.githubusercontent.com/SamKo88927/fdmguard/main/docs/insertion_sweep.png)
 
 *Synthetic block-into-pocket pair. The seated-only pocket has 0 mm³ overlap at
 the seated pose, so a seated check passes, but the 22 mm rim interferes over
@@ -215,7 +215,7 @@ stability: post_face_down.stl: up axis z
 fdmguard tradeoff options.yaml
 ```
 
-See [examples/tradeoff_block.yaml](examples/tradeoff_block.yaml). Each option
+See [examples/tradeoff_block.yaml](https://github.com/SamKo88927/fdmguard/blob/main/examples/tradeoff_block.yaml). Each option
 lists `insertion`, `necks`, `strips`, `stability` (printable without toppling)
 as `pass`, `fail`, `unknown`, or a check
 spec that fdmguard runs on meshes. It also lists `extra_hardware`,
@@ -287,8 +287,8 @@ table instead of deciding silently.
 - Strips and holes use horizontal layer sections in the chosen up axis.
 - Meshes must be closed manifold solids.
 
-See [docs/DESIGN.md](docs/DESIGN.md) for goals, non-goals, key decisions and the roadmap, and
-[docs/PRIOR_ART.md](docs/PRIOR_ART.md) for related tools. The pieces are
+See [docs/DESIGN.md](https://github.com/SamKo88927/fdmguard/blob/main/docs/DESIGN.md) for goals, non-goals, key decisions and the roadmap, and
+[docs/PRIOR_ART.md](https://github.com/SamKo88927/fdmguard/blob/main/docs/PRIOR_ART.md) for related tools. The pieces are
 known techniques; this project is a small, focused combination of them.
 
 ## 繁體中文摘要
@@ -310,4 +310,4 @@ known techniques; this project is a small, focused combination of them.
 
 ## License
 
-Apache-2.0. See [LICENSE](LICENSE).
+Apache-2.0. See [LICENSE](https://github.com/SamKo88927/fdmguard/blob/main/LICENSE).
