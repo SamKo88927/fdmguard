@@ -1,13 +1,13 @@
 [project]
 name = "fdmguard"
-version = "0.2.0"
+version = "0.3.0"
 description = "Function-first checks for 3D-printed parts: insertion-path sweep, thin necks, thin strips, hole fits, bed-contact stability, and an option trade-off table."
 readme = "README.md"
 license = "Apache-2.0"
 license-files = ["LICENSE"]
 authors = [{ name = "Sam Ko" }]
 requires-python = ">=3.10"
-keywords = ["3d-printing", "fdm", "dfm", "assembly", "interference", "manifold", "agents", "claude-code"]
+keywords = ["mcp", "3d-printing", "fdm", "dfm", "assembly", "interference", "manifold", "agents", "claude-code"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Manufacturing",
@@ -22,6 +22,7 @@ dependencies = [
     "shapely>=2.0",
     "scipy>=1.10",
     "pyyaml>=6.0",
+    "mcp>=1.30,<2",
 ]
 
 [project.urls]

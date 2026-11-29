@@ -32,6 +32,10 @@ uvx fdmguard --help          # or run it without installing
 fdmguard skill --install ~/.claude/skills   # install or update this skill
 ```
 
+As an MCP server instead of the CLI: `claude mcp add fdmguard -- uvx fdmguard serve`.
+The tools (`check_insertion`, `check_necks`, `check_strips`, `check_holes`,
+`check_stability`, `tradeoff`) take the same options and return the same JSON.
+
 Add `--json` to any check for one machine-readable JSON document per call; still trust the exit code
 (format: docs/JSON.md in the repository).
 

@@ -1,5 +1,7 @@
 # fdmguard
 
+<!-- mcp-name: io.github.SamKo88927/fdmguard -->
+
 **A part that prints beautifully but cannot be assembled (or falls over mid-print) is a failed part. Function first, print quality second.**
 
 Judge every print choice by **function first** (does it assemble, stay on the
@@ -276,6 +278,26 @@ fix: pin holes 1.9 vs 2.1 mm; a split part with a 0.5 x 0.9 mm neck vs a
 block-into-pocket pair (seated-only pocket, swept pocket, small snap tab with
 and without an allowed region, a long rim inside an "allowed" box, and zero
 seat clearance); and a 54 mm post balanced on an edge vs standing on a face.
+
+## MCP server
+
+`fdmguard serve` runs an MCP server on stdio. It exposes the checks as
+read-only tools (`check_insertion`, `check_necks`, `check_strips`,
+`check_holes`, `check_stability`, `tradeoff`) plus `guide`, which returns the
+agent guide. Each tool returns the same document as `--json`. A FAIL is a
+normal result, not a tool error. No tool changes geometry.
+
+```sh
+claude mcp add fdmguard -- uvx fdmguard serve          # Claude Code
+```
+
+Other clients:
+
+```json
+{ "mcpServers": { "fdmguard": { "command": "uvx", "args": ["fdmguard", "serve"] } } }
+```
+
+Pass absolute mesh paths. The server reads only the files it is given.
 
 ## Agent skill
 

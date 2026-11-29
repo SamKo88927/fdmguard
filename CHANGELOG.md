@@ -4,7 +4,17 @@ All notable changes are recorded here. Versions follow
 [semantic versioning](https://semver.org/); before 1.0, minor versions may
 change CLI flags and output formats.
 
-## Unreleased
+## 0.3.0 - 2026-11-29
+
+### Added
+
+- MCP server: `fdmguard serve` (stdio). Read-only tools `check_insertion`,
+  `check_necks`, `check_strips`, `check_holes`, `check_stability`,
+  `tradeoff` and `guide`. Each returns the same document as `--json`.
+  Listed in the MCP Registry as `io.github.SamKo88927/fdmguard`.
+- `mcp` is now a dependency.
+
+### Fixed
 
 - `--json` output is strict JSON: non-finite numbers (for example the
   height / contact width of a part with no bed contact) are `null`, not

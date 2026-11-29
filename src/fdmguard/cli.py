@@ -6,6 +6,8 @@ Exit codes: 0 = PASS, 1 = FAIL (or nothing passes), 2 = bad input.
 from __future__ import annotations
 
 import argparse
+import contextlib
+import contextvars
 import json
 import math
 import sys
@@ -53,9 +55,12 @@ def _vec(text: str) -> list[float]:
 
 SCHEMA_VERSION = 1
 
+# When set (by run_json), documents are collected here instead of printed.
+_SINK: contextvars.ContextVar[list | None] = contextvars.ContextVar("fdmguard_json_sink", default=None)
 
-def _emit(check: str, code: int, results: list[dict], **extra) -> int:
-    """Print the one JSON document for this invocation (see docs/JSON.md) and return the exit code."""
+
+def make_doc(check: str, code: int, results: list[dict], **extra) -> dict:
+    """The one JSON document for an invocation (see docs/JSON.md), already strict-JSON safe."""
     status = {EXIT_PASS: "PASS", EXIT_FAIL: "FAIL"}.get(code, "ERROR")
     doc = {
         "schema_version": SCHEMA_VERSION,
@@ -68,8 +73,39 @@ def _emit(check: str, code: int, results: list[dict], **extra) -> int:
         **extra,
         "results": results,
     }
-    print(json.dumps(_strict(doc), indent=2, allow_nan=False))
+    return _strict(doc)
+
+
+def _emit(check: str, code: int, results: list[dict], **extra) -> int:
+    """Print (or collect, see run_json) the JSON document and return the exit code."""
+    doc = make_doc(check, code, results, **extra)
+    sink = _SINK.get()
+    if sink is not None:
+        sink.append(doc)
+    else:
+        print(json.dumps(doc, indent=2, allow_nan=False))
     return code
+
+
+def run_json(argv: list[str]) -> dict:
+    """Run one check like ``fdmguard <argv> --json`` and return its document instead of printing it.
+
+    Used by the MCP server, so the CLI and the server share one contract. Anything a library prints goes to
+    stderr, never stdout. Bad input, including bad arguments, returns an ERROR document.
+    """
+    check = argv[0] if argv else "unknown"
+    sink: list = []
+    token = _SINK.set(sink)
+    try:
+        with contextlib.redirect_stdout(sys.stderr):
+            try:
+                main([*argv, "--json"])
+            except SystemExit as e:  # argparse rejected the arguments
+                if not sink:
+                    sink.append(make_doc(check, EXIT_USAGE, [], error=f"invalid arguments (exit {e.code}); see stderr"))
+    finally:
+        _SINK.reset(token)
+    return sink[-1] if sink else make_doc(check, EXIT_USAGE, [], error="no result")
 
 
 def cmd_insertion(a) -> int:
@@ -261,6 +297,13 @@ def cmd_skill(a) -> int:
     return EXIT_PASS
 
 
+def cmd_serve(a) -> int:
+    from .server import serve
+
+    serve()
+    return EXIT_PASS
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
         prog="fdmguard",
@@ -344,6 +387,9 @@ def build_parser() -> argparse.ArgumentParser:
     )
     s.add_argument("--force", action="store_true", help="overwrite a different existing SKILL.md")
     s.set_defaults(func=cmd_skill)
+
+    s = sub.add_parser("serve", help="run the MCP server (stdio) that exposes the checks as tools")
+    s.set_defaults(func=cmd_serve)
     return p
 
 

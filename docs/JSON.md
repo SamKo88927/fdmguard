@@ -4,6 +4,8 @@ Every subcommand accepts `--json`. With `--json`, fdmguard prints **exactly one
 JSON document** to stdout for each invocation, also when several meshes are
 checked. Human-readable text is not printed. Error messages still go to stderr.
 
+The MCP server (`fdmguard serve`) returns the same document from each tool.
+
 The exit code and the document always agree. Read the exit code first; the
 document gives the details.
 
@@ -76,7 +78,7 @@ $ fdmguard holes --pin 1.75 --fit slip --json
 {
   "schema_version": 1,
   "tool": "fdmguard",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "check": "holes",
   "status": "PASS",
   "pass": true,
@@ -92,7 +94,7 @@ $ fdmguard stability nope.stl --json
 {
   "schema_version": 1,
   "tool": "fdmguard",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "check": "stability",
   "status": "ERROR",
   "pass": false,

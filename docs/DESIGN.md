@@ -2,10 +2,10 @@
 
 | Field | Value |
 |---|---|
-| Status | Draft (describes v0.2.0, alpha) |
+| Status | Draft (describes v0.3.0, alpha) |
 | Author | Sam Ko |
 | Created | 2026-11-29 |
-| Last updated | 2026-11-29 (0.2.0) |
+| Last updated | 2026-11-29 (0.3.0) |
 | Discussion | GitHub issues (after the repository is public) |
 
 ## 1. Summary
@@ -99,7 +99,9 @@ Every subcommand also accepts `--json`. It prints exactly one JSON document
 per call, with a versioned envelope (`schema_version`, `check`, `status`,
 `pass`, `exit_code`, `results`) whose decision always matches the exit code.
 The format is specified in [JSON.md](JSON.md). `fdmguard skill` prints or
-installs the bundled agent skill.
+installs the bundled agent skill. `fdmguard serve` runs an MCP server (stdio)
+whose read-only tools return the same documents, so the CLI and the server
+share one contract; a FAIL is a normal tool result, not a tool error.
 
 "Nothing checked" and bad input are never reported as a pass. This rule is
 the most important property for agent use. An agent that only reads exit
@@ -264,7 +266,7 @@ See [PRIOR_ART.md](PRIOR_ART.md) for the survey.
 
 ## 11. Test plan
 
-- Unit and CLI tests (48 test functions, 51 test cases) cover each check, with
+- Unit and CLI tests (54 test functions, 57 test cases, including the MCP server through an in-process client) cover each check, with
   a failing and a passing synthetic case for F1-F5. They also cover the
   exit-code contract (PASS, FAIL, bad input, nothing checked) and the
   trade-off ranking rules.
@@ -278,7 +280,8 @@ See [PRIOR_ART.md](PRIOR_ART.md) for the survey.
 | Stage | Criteria |
 |---|---|
 | 0.1 alpha | Six checks; synthetic reproductions of F1-F5; exit-code contract; skill; CI green on every supported Python version. |
-| 0.2 alpha (current) | One versioned JSON document per call on every subcommand (docs/JSON.md); bundled skill with `fdmguard skill --install`; automated PyPI releases. |
+| 0.2 alpha | One versioned JSON document per call on every subcommand (docs/JSON.md); bundled skill with `fdmguard skill --install`; automated PyPI releases. |
+| 0.3 alpha (current) | MCP server (`fdmguard serve`) listed in the MCP Registry; strict JSON. |
 | 0.x beta | at least one public, licensed real-world example; hole and clearance defaults compared with calibration prints on at least two printers; at least one outside user report. |
 | 1.0 stable | Stable CLI flags and JSON schema with a deprecation policy; rotational or multi-leg insertion paths; documented performance limits (mesh size and number of steps). |
 
@@ -303,4 +306,3 @@ flags and the JSON schema follow semantic versioning.
 - Rotational and multi-leg insertion sweeps.
 - A continuous-collision pre-filter, so that only the steps near contact need exact booleans.
 - Snap-fit deflection estimates from cantilever beam formulas.
-- An MCP server that exposes the checks as tools.
