@@ -46,12 +46,17 @@ the seated pose, so a seated check passes, but the 22 mm rim interferes over
 13 mm of travel. The pocket cut by the swept volume has 0 overlap at every
 step. The 8 mm snap tab overlaps only inside its declared allowed region.*
 
-## Install (local, not published)
+## Install
+
+[![PyPI](https://img.shields.io/pypi/v/fdmguard)](https://pypi.org/project/fdmguard/)
 
 ```sh
-uv sync                     # or: pip install -e .
-uv run fdmguard --help      # or: python -m fdmguard --help
+pip install fdmguard        # or: uv tool install fdmguard
+fdmguard --help
+uvx fdmguard --help         # run without installing
 ```
+
+From a checkout (development): `uv sync`, then `uv run fdmguard --help`.
 
 Python >= 3.10. Dependencies: manifold3d, trimesh, numpy, shapely, scipy, pyyaml.
 

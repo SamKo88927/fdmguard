@@ -26,10 +26,9 @@ as an option, compare all options in one table, and let a human decide.
 
 ## Install
 
-fdmguard is not on PyPI yet. From a local checkout of the repository:
-
 ```sh
-uv tool install /path/to/fdmguard     # or: pip install -e /path/to/fdmguard
+uv tool install fdmguard     # or: pip install fdmguard
+uvx fdmguard --help          # or run it without installing
 ```
 
 ## Check order
