@@ -197,10 +197,15 @@ def test_json_holes_nothing_checked_is_not_pass(meshes, capsys):
     assert code == 1 and d["pass"] is False
 
 
-def test_json_tradeoff(capsys):
+def test_json_tradeoff(meshes, tmp_path, capsys):
+    import shutil
     from pathlib import Path
 
-    yaml_path = Path(__file__).resolve().parents[1] / "examples" / "tradeoff_block.yaml"
+    # The example YAML points at out/*.stl next to it; build that layout from the synthetic meshes.
+    src = Path(__file__).resolve().parents[1] / "examples" / "tradeoff_block.yaml"
+    yaml_path = tmp_path / "tradeoff_block.yaml"
+    shutil.copy(src, yaml_path)
+    shutil.copytree(meshes, tmp_path / "out")
     code, d = _json_out(capsys, ["tradeoff", str(yaml_path), "--json"])
     assert code == 0 and d["recommended"] == "original"
     status = {o["name"]: o["function_gates"] for o in d["options"]}
