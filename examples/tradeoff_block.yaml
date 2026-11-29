@@ -1,0 +1,79 @@
+# Trade-off for the synthetic "block into pocket" pair (examples/out/, made by make_examples.py).
+# Function gates (insertion) are RUN on the meshes. The print metrics below are
+# ILLUSTRATIVE numbers, not slicer output: replace them with your slicer's values.
+print_metrics: [support_pct, hole_error_mm, print_time_min]   # lower is better, in priority order
+gates:
+  max_extra_hardware: 4
+
+options:
+  - name: original
+    original: true
+    geometry_change: none
+    extra_hardware: 0
+    insertion:
+      check: insertion
+      moving: out/insert_snap_tab.stl
+      fixed: [out/socket_snap.stl]
+      direction: [0, 0, -1]
+      travel: 20
+      allowed: ["tab:-5,6.5,5,5,8.5,21"]
+    necks: pass
+    strips: pass
+    stability: {check: stability, mesh: out/insert_snap_tab.stl}
+    support_pct: 18
+    hole_error_mm: 0.15
+    print_time_min: 95
+
+  - name: reorient (same geometry)
+    geometry_change: none
+    extra_hardware: 0
+    insertion: pass        # geometry unchanged, so the original's insertion result holds
+    necks: pass
+    strips: pass
+    stability: pass        # stands on a face; replace with a stability check on the reoriented mesh
+    support_pct: 9
+    hole_error_mm: 0.25
+    print_time_min: 100
+
+  - name: diagonal, min support
+    geometry_change: none
+    extra_hardware: 0
+    insertion: pass        # geometry unchanged
+    necks: pass
+    strips: pass
+    stability: {check: stability, mesh: out/insert_on_edge.stl}   # balanced on an edge: gated out
+    support_pct: 3
+    hole_error_mm: 0.3
+    print_time_min: 105
+
+  - name: split + keel, seated-only pocket
+    geometry_change: major
+    extra_hardware: 2
+    insertion:
+      check: insertion
+      moving: out/insert_rim.stl
+      fixed: [out/socket_seated_only.stl]
+      direction: [0, 0, -1]
+      travel: 20
+    necks: pass
+    strips: pass
+    stability: pass
+    support_pct: 0
+    hole_error_mm: 0.1
+    print_time_min: 80
+
+  - name: split + keel, swept pocket
+    geometry_change: major
+    extra_hardware: 2
+    insertion:
+      check: insertion
+      moving: out/insert_rim.stl
+      fixed: [out/socket_swept.stl]
+      direction: [0, 0, -1]
+      travel: 20
+    necks: pass
+    strips: unknown        # not checked yet -> UNVERIFIED, so it is gated out
+    stability: pass
+    support_pct: 0
+    hole_error_mm: 0.1
+    print_time_min: 82

@@ -1,0 +1,42 @@
+[project]
+name = "fdmguard"
+version = "0.1.0"
+description = "Function-first checks for 3D-printed parts: insertion-path sweep, thin necks, thin strips, hole fits, bed-contact stability, and an option trade-off table."
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+authors = [{ name = "Sam Ko" }]
+requires-python = ">=3.10"
+keywords = ["3d-printing", "fdm", "dfm", "assembly", "interference", "manifold", "agents", "claude-code"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Manufacturing",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3",
+    "Topic :: Scientific/Engineering",
+]
+dependencies = [
+    "manifold3d>=3.0",
+    "trimesh>=4.0",
+    "numpy>=1.24",
+    "shapely>=2.0",
+    "scipy>=1.10",
+    "pyyaml>=6.0",
+]
+
+[project.scripts]
+fdmguard = "fdmguard.cli:main"
+
+[dependency-groups]
+dev = ["pytest>=8", "ruff>=0.6", "matplotlib>=3.7"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.ruff]
+line-length = 120
+target-version = "py310"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

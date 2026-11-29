@@ -1,0 +1,165 @@
+"""Trade-off rules and CLI exit codes."""
+
+from __future__ import annotations
+
+import textwrap
+
+import pytest
+
+from fdmguard import synthetic as s
+from fdmguard.cli import main
+from fdmguard.geometry import save_mesh
+from fdmguard.tradeoff import TradeoffError, decide, load_options
+
+
+@pytest.fixture(scope="module")
+def meshes(tmp_path_factory):
+    d = tmp_path_factory.mktemp("meshes")
+    for name, solid in s.all_examples().items():
+        save_mesh(solid, d / f"{name}.stl")
+    return d
+
+
+def write(tmp_path, text):
+    p = tmp_path / "opts.yaml"
+    p.write_text(textwrap.dedent(text))
+    return p
+
+
+def test_unknown_gate_is_unverified_and_gated_out(tmp_path):
+    p = write(
+        tmp_path,
+        """
+        options:
+          - {name: original, original: true, insertion: pass, necks: pass, strips: pass, stability: pass, support_pct: 20}
+          - {name: split, geometry_change: major, extra_hardware: 2, insertion: pass, necks: pass, support_pct: 0}
+        """,
+    )
+    d = decide(*load_options(p))
+    assert d.recommended.name == "original"
+    assert "UNVERIFIED" in d.table
+    assert [o.name for o in d.passing] == ["original"]
+
+
+def test_missing_original_is_an_error(tmp_path):
+    p = write(tmp_path, "options:\n  - {name: split, insertion: pass, necks: pass, strips: pass, stability: pass}\n")
+    with pytest.raises(TradeoffError):
+        load_options(p)
+    assert main(["tradeoff", str(p)]) == 2
+
+
+def test_original_failing_is_said_out_loud(tmp_path):
+    p = write(
+        tmp_path,
+        """
+        options:
+          - {name: original, original: true, insertion: fail, necks: pass, strips: pass, stability: pass}
+          - {name: fix, geometry_change: minor, insertion: pass, necks: pass, strips: pass, stability: pass}
+        """,
+    )
+    d = decide(*load_options(p))
+    assert d.recommended.name == "fix"
+    assert "original does not pass" in d.reason
+
+
+def test_function_neutral_pareto_better_option_wins(tmp_path):
+    p = write(
+        tmp_path,
+        """
+        print_metrics: [support_pct, print_time_min]
+        options:
+          - {name: original, original: true, insertion: pass, necks: pass, strips: pass, stability: pass, support_pct: 20, print_time_min: 90}
+          - {name: reorient, geometry_change: none, insertion: pass, necks: pass, strips: pass, stability: pass, support_pct: 5, print_time_min: 90}
+          - {name: split, geometry_change: major, extra_hardware: 2, insertion: pass, necks: pass, strips: pass, stability: pass, support_pct: 0, print_time_min: 60}
+        """,
+    )
+    d = decide(*load_options(p))
+    assert d.recommended.name == "reorient"  # split prints better but changes more: not chosen silently
+
+
+def test_min_support_orientation_gated_out_by_stability(meshes, tmp_path):
+    p = write(
+        tmp_path,
+        f"""
+        options:
+          - {{name: original, original: true, insertion: pass, necks: pass, strips: pass, support_pct: 21.5,
+              stability: {{check: stability, mesh: {meshes}/post_face_down.stl}}}}
+          - {{name: diagonal, geometry_change: none, insertion: pass, necks: pass, strips: pass, support_pct: 2.8,
+              stability: {{check: stability, mesh: {meshes}/post_on_edge.stl}}}}
+        """,
+    )
+    opts, limits, metrics = load_options(p)
+    assert opts[0].gates["stability"] == "PASS" and opts[1].gates["stability"] == "FAIL"
+    assert decide(opts, limits, metrics).recommended.name == "original"
+
+
+def test_stability_missing_is_unverified(tmp_path):
+    p = write(tmp_path, "options:\n  - {name: original, original: true, insertion: pass, necks: pass, strips: pass}\n")
+    opts, _, _ = load_options(p)
+    assert opts[0].gates["stability"] == "UNVERIFIED"
+
+
+def test_nothing_passes_exit_1(tmp_path):
+    p = write(
+        tmp_path,
+        "options:\n  - {name: original, original: true, insertion: fail, necks: pass, strips: pass, stability: pass}\n",
+    )
+    assert main(["tradeoff", str(p)]) == 1
+
+
+def test_tradeoff_runs_insertion_checks(meshes, tmp_path):
+    p = write(
+        tmp_path,
+        f"""
+        options:
+          - name: original
+            original: true
+            insertion: {{check: insertion, moving: {meshes}/insert_snap_tab.stl, fixed: [{meshes}/socket_snap.stl],
+                         allowed: ["tab:-5,6.5,5,5,8.5,21"]}}
+            necks: pass
+            strips: pass
+            stability: pass
+          - name: split seated-only
+            geometry_change: major
+            insertion: {{check: insertion, moving: {meshes}/insert_rim.stl, fixed: [{meshes}/socket_seated_only.stl]}}
+            necks: pass
+            strips: pass
+            stability: pass
+        """,
+    )
+    opts, _limits, _metrics = load_options(p)
+    assert opts[0].gates["insertion"] == "PASS"
+    assert opts[1].gates["insertion"] == "FAIL"
+
+
+# --- CLI exit codes through the entry point ------------------------------
+
+
+def test_cli_insertion_exit_codes(meshes, capsys):
+    bad = main(["insertion", f"{meshes}/insert_rim.stl", f"{meshes}/socket_seated_only.stl", "--direction=-z"])
+    out = capsys.readouterr().out
+    assert bad == 1 and "seated-pose-only check : PASS" in out and "insertion-path sweep   : FAIL" in out
+    assert main(["insertion", f"{meshes}/insert_rim.stl", f"{meshes}/socket_swept.stl", "--direction=-z"]) == 0
+
+
+def test_cli_other_checks(meshes):
+    assert main(["necks", f"{meshes}/split_neck_0.5x0.9.stl"]) == 1
+    assert main(["necks", f"{meshes}/split_neck_1.6x2.0.stl"]) == 0
+    assert main(["strips", f"{meshes}/plate_strips_1.7_1.2.stl"]) == 1
+    assert main(["strips", f"{meshes}/plate_strips_2.4.stl"]) == 0
+    assert main(["holes", "--pin", "1.75", "--fit", "slip", f"{meshes}/pin_block_d1.90.stl"]) == 1
+    assert main(["holes", "--pin", "1.75", "--fit", "slip", f"{meshes}/pin_block_d2.10.stl"]) == 0
+    assert main(["holes", "--pin", "3"]) == 0
+    assert main(["stability", f"{meshes}/post_on_edge.stl"]) == 1
+    assert main(["stability", f"{meshes}/post_face_down.stl"]) == 0
+    # no round holes along --up is "nothing checked", not a pass
+    assert main(["holes", "--pin", "1.75", "--fit", "slip", "--up", "x", f"{meshes}/pin_block_d2.10.stl"]) == 1
+
+
+def test_cli_bad_input_exit_2(tmp_path):
+    assert main(["necks", str(tmp_path / "missing.stl")]) == 2
+    open_mesh = tmp_path / "open.stl"
+    open_mesh.write_text(
+        "solid x\nfacet normal 0 0 1\nouter loop\nvertex 0 0 0\nvertex 1 0 0\nvertex 0 1 0\nendloop\nendfacet\nendsolid x\n"
+    )
+    assert main(["necks", str(open_mesh)]) == 2
