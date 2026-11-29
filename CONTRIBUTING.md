@@ -34,7 +34,8 @@ to the other; a test checks that they match.
 
 ## Releases (maintainer)
 
-Bump `version` in `pyproject.toml` and `__version__` in
-`src/fdmguard/__init__.py`, add a `CHANGELOG.md` entry, then push a tag
-`vX.Y.Z`. The release workflow tests, builds and publishes to PyPI with
-trusted publishing.
+Bump `version` in `pyproject.toml`, `__version__` in
+`src/fdmguard/__init__.py` and both versions in `server.json`, add a
+`CHANGELOG.md` entry, then push a tag `vX.Y.Z`. The release workflow tests,
+builds and publishes to PyPI with trusted publishing. After PyPI has the
+version, run `mcp-publisher publish` to update the MCP Registry.
