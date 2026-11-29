@@ -1,0 +1,47 @@
+name: Wrong result (false pass or false fail)
+description: A check passed a part that did not work, or failed a part that did.
+labels: ["wrong-result"]
+body:
+  - type: dropdown
+    id: check
+    attributes:
+      label: Check
+      options: [insertion, necks, strips, holes, stability, tradeoff]
+    validations:
+      required: true
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What happened
+      options:
+        - "False pass: fdmguard said PASS, the printed part did not work"
+        - "False fail: fdmguard said FAIL, the printed part worked"
+    validations:
+      required: true
+  - type: textarea
+    id: command
+    attributes:
+      label: Command and full output
+      description: Paste the exact command and its output (add --json if you can).
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: reality
+    attributes:
+      label: What the real print did
+      description: Printer, material, layer height, and what you saw (it jammed, snapped, toppled, fitted fine...).
+    validations:
+      required: true
+  - type: textarea
+    id: mesh
+    attributes:
+      label: Mesh
+      description: Attach a minimal STL that shows the problem, or a script that makes one. Only share files you have the right to share.
+  - type: input
+    id: version
+    attributes:
+      label: fdmguard version
+      placeholder: "fdmguard --version"
+    validations:
+      required: true

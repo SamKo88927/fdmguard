@@ -48,7 +48,7 @@ step. The 8 mm snap tab overlaps only inside its declared allowed region.*
 
 ## Install
 
-[![PyPI](https://img.shields.io/pypi/v/fdmguard)](https://pypi.org/project/fdmguard/)
+[![PyPI](https://img.shields.io/pypi/v/fdmguard)](https://pypi.org/project/fdmguard/) [![CI](https://github.com/SamKo88927/fdmguard/actions/workflows/ci.yml/badge.svg)](https://github.com/SamKo88927/fdmguard/actions/workflows/ci.yml)
 
 ```sh
 pip install fdmguard        # or: uv tool install fdmguard
@@ -64,7 +64,8 @@ Python >= 3.10. Dependencies: manifold3d, trimesh, numpy, shapely, scipy, pyyaml
 
 Exit codes for every command: `0` PASS, `1` FAIL, `2` bad input (missing file,
 open or empty mesh). A bad input is never reported as a pass. Every command
-also accepts `--json` for machine-readable output (for agents and CI).
+also accepts `--json`: one JSON document per call, with the same decision as
+the exit code (format: [docs/JSON.md](https://github.com/SamKo88927/fdmguard/blob/main/docs/JSON.md)).
 
 ### `insertion`: sweep the real assembly path
 
@@ -278,8 +279,14 @@ seat clearance); and a 54 mm post balanced on an edge vs standing on a face.
 
 ## Agent skill
 
-Copy `skills/fdmguard/` to `~/.claude/skills/` (or your project's
-`.claude/skills/`). The skill tells the agent when to run the checks, in which
+The skill ships inside the package:
+
+```sh
+fdmguard skill --install ~/.claude/skills     # or your project's .claude/skills
+fdmguard skill                                # print SKILL.md
+```
+
+It is also in the repository at [skills/fdmguard/SKILL.md](https://github.com/SamKo88927/fdmguard/blob/main/skills/fdmguard/SKILL.md). The skill tells the agent when to run the checks, in which
 order, the tolerance defaults, the anti-patterns, and to show the trade-off
 table instead of deciding silently.
 

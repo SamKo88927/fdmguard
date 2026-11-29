@@ -35,6 +35,27 @@ def _vec(text: str) -> list[float]:
     return vals
 
 
+SCHEMA_VERSION = 1
+
+
+def _emit(check: str, code: int, results: list[dict], **extra) -> int:
+    """Print the one JSON document for this invocation (see docs/JSON.md) and return the exit code."""
+    status = {EXIT_PASS: "PASS", EXIT_FAIL: "FAIL"}.get(code, "ERROR")
+    doc = {
+        "schema_version": SCHEMA_VERSION,
+        "tool": "fdmguard",
+        "version": __version__,
+        "check": check,
+        "status": status,
+        "pass": code == EXIT_PASS,
+        "exit_code": code,
+        **extra,
+        "results": results,
+    }
+    print(json.dumps(doc, indent=2, default=_plain))
+    return code
+
+
 def cmd_insertion(a) -> int:
     from .geometry import load_mesh
     from .insertion import Box, check_insertion, format_table, to_dict
@@ -54,61 +75,71 @@ def cmd_insertion(a) -> int:
         a.max_snap_length,
         not a.no_start_check,
     )
+    code = EXIT_PASS if r.passed else EXIT_FAIL
     if a.json:
-        print(json.dumps(to_dict(r), indent=2))
-    else:
-        print(f"insertion: {Path(a.moving).name} -> {', '.join(Path(p).name for p in a.fixed)}")
-        print(format_table(r, full=a.full))
-    return EXIT_PASS if r.passed else EXIT_FAIL
+        d = {"moving": Path(a.moving).name, "fixed": [Path(p).name for p in a.fixed]}
+        d.update(to_dict(r))
+        d["status"] = "PASS" if r.passed else "FAIL"
+        return _emit("insertion", code, [d])
+    print(f"insertion: {Path(a.moving).name} -> {', '.join(Path(p).name for p in a.fixed)}")
+    print(format_table(r, full=a.full))
+    return code
 
 
 def cmd_necks(a) -> int:
     from .geometry import load_mesh
     from .necks import check_necks, format_result
 
-    worst = EXIT_PASS
+    worst, results = EXIT_PASS, []
     for p in a.meshes:
         r = check_necks(load_mesh(p), a.radius, a.pitch, a.min_chunk)
         if a.json:
-            print(json.dumps({"mesh": Path(p).name, "status": r.status, **vars(r)}, indent=2, default=str))
+            results.append({"mesh": Path(p).name, "status": r.status, "pass": r.passed, **vars(r)})
         else:
             print(format_result(r, Path(p).name))
         if not r.passed:
             worst = EXIT_FAIL
-    return worst
+    return _emit("necks", worst, results) if a.json else worst
 
 
 def cmd_strips(a) -> int:
     from .geometry import load_mesh
     from .strips import check_strips, format_result
 
-    worst = EXIT_PASS
+    worst, results = EXIT_PASS, []
     for p in a.meshes:
         r = check_strips(load_mesh(p), a.width, a.layer, a.up, a.band, a.min_region)
         if a.json:
-            d = {
-                "mesh": Path(p).name,
-                "pass": r.passed,
-                "thin_fraction": r.thin_fraction,
-                "marginal_fraction": r.marginal_fraction,
-                "worst": [vars(w) for w in r.worst],
-            }
-            print(json.dumps(d, indent=2))
+            results.append(
+                {
+                    "mesh": Path(p).name,
+                    "status": "PASS" if r.passed else "FAIL",
+                    "pass": r.passed,
+                    "width": r.width,
+                    "band": r.band,
+                    "layer": r.layer,
+                    "up": r.up,
+                    "thin_fraction": r.thin_fraction,
+                    "marginal_fraction": r.marginal_fraction,
+                    "worst": [vars(w) for w in r.worst],
+                    "notes": r.notes,
+                }
+            )
         else:
             print(format_result(r, Path(p).name))
         if not r.passed:
             worst = EXIT_FAIL
-    return worst
+    return _emit("strips", worst, results) if a.json else worst
 
 
 def cmd_holes(a) -> int:
     from .holes import check_holes, format_holes, recommend, recommend_table
 
+    fits = [a.fit] if a.fit else ["press", "slip", "peg", "screw-clearance", "screw-tap"]
+    recommended = {f: round(recommend(a.pin, f), 3) for f in fits}
     if not a.meshes:
         if a.json:
-            fits = [a.fit] if a.fit else ["press", "slip", "peg", "screw-clearance", "screw-tap"]
-            print(json.dumps({"pin": a.pin, "recommended": {f: round(recommend(a.pin, f), 3) for f in fits}}, indent=2))
-            return EXIT_PASS
+            return _emit("holes", EXIT_PASS, [], pin=a.pin, recommended=recommended)
         print(recommend_table(a.pin))
         if a.fit:
             print(f"\n{a.fit}: draw the hole at {recommend(a.pin, a.fit):.2f} mm")
@@ -116,46 +147,47 @@ def cmd_holes(a) -> int:
     from .geometry import load_mesh
 
     fit = a.fit or "slip"
-    worst = EXIT_PASS
+    worst, results = EXIT_PASS, []
     for p in a.meshes:
         need, holes = check_holes(load_mesh(p), a.pin, fit, a.up, a.layer)
         status = "NOTHING_CHECKED" if not holes else ("FAIL" if any(not h.ok for h in holes) else "PASS")
         if a.json:
-            d = {
-                "mesh": Path(p).name,
-                "status": status,
-                "pass": status == "PASS",
-                "fit": fit,
-                "pin": a.pin,
-                "need_diameter": need,
-                "holes": [vars(h) for h in holes],
-            }
-            print(json.dumps(d, indent=2, default=_plain))
+            results.append(
+                {
+                    "mesh": Path(p).name,
+                    "status": status,
+                    "pass": status == "PASS",
+                    "fit": fit,
+                    "need_diameter": need,
+                    "holes": [vars(h) for h in holes],
+                }
+            )
         else:
             print(format_holes(need, holes, a.pin, fit, Path(p).name))
             if status == "NOTHING_CHECKED":
                 print("NOTHING CHECKED: no round holes found along --up. Check --up; this is not a pass.")
         if status != "PASS":
             worst = EXIT_FAIL
-    return worst
+    return _emit("holes", worst, results, pin=a.pin, recommended=recommended) if a.json else worst
 
 
 def cmd_stability(a) -> int:
     from .geometry import load_mesh
     from .stability import check_stability, format_result
 
-    worst = EXIT_PASS
+    worst, results = EXIT_PASS, []
     for p in a.meshes:
         r = check_stability(load_mesh(p), a.up, a.min_contact, a.max_slenderness, a.warn_slenderness)
         if a.json:
-            d = {"mesh": Path(p).name, "pass": r.passed, **vars(r), "first_layer_contact": r.first_layer}
+            d = {"mesh": Path(p).name, "status": "PASS" if r.passed else "FAIL", "pass": r.passed, **vars(r)}
             d["contact"] = {f"{z:g}": v for z, v in r.contact.items()}
-            print(json.dumps(d, indent=2, default=_plain))
+            d["first_layer_contact"] = r.first_layer
+            results.append(d)
         else:
             print(format_result(r, Path(p).name))
         if not r.passed:
             worst = EXIT_FAIL
-    return worst
+    return _emit("stability", worst, results) if a.json else worst
 
 
 def cmd_tradeoff(a) -> int:
@@ -163,34 +195,54 @@ def cmd_tradeoff(a) -> int:
 
     opts, limits, metrics = load_options(a.options)
     d = decide(opts, limits, metrics)
+    code = EXIT_PASS if d.recommended else EXIT_FAIL
     if a.json:
-        out = {
-            "pass": d.recommended is not None,
-            "recommended": d.recommended.name if d.recommended else None,
-            "reason": d.reason,
-            "passing": [o.name for o in d.passing],
-            "options": [
-                {
-                    "name": o.name,
-                    "original": o.original,
-                    "geometry_change": o.geometry_change,
-                    "extra_hardware": o.extra_hardware,
-                    "function_gates": o.gate_status(limits),
-                    "gates": o.gates,
-                    "metrics": o.metrics,
-                    "notes": o.gate_notes,
-                }
-                for o in opts
-            ],
-            "table": d.table,
-        }
-        print(json.dumps(out, indent=2, default=_plain))
-        return EXIT_PASS if d.recommended else EXIT_FAIL
+        results = [
+            {
+                "name": o.name,
+                "original": o.original,
+                "status": o.gate_status(limits),
+                "pass": o.gate_status(limits) == "PASS",
+                "geometry_change": o.geometry_change,
+                "extra_hardware": o.extra_hardware,
+                "gates": o.gates,
+                "metrics": o.metrics,
+                "notes": o.gate_notes,
+            }
+            for o in opts
+        ]
+        return _emit(
+            "tradeoff",
+            code,
+            results,
+            recommended=d.recommended.name if d.recommended else None,
+            reason=d.reason,
+            print_metrics=metrics,
+            table=d.table,
+        )
     print(d.table)
     print()
     print("Recommendation: " + (d.recommended.name if d.recommended else "none"))
     print(d.reason)
-    return EXIT_PASS if d.recommended else EXIT_FAIL
+    return code
+
+
+def cmd_skill(a) -> int:
+    """Print the bundled agent skill, or install it as <dir>/fdmguard/SKILL.md."""
+    from importlib.resources import files
+
+    text = files("fdmguard").joinpath("skill/SKILL.md").read_text(encoding="utf-8")
+    if not a.install:
+        print(text, end="")
+        return EXIT_PASS
+    target = Path(a.install).expanduser() / "fdmguard" / "SKILL.md"
+    if target.exists() and target.read_text(encoding="utf-8") != text and not a.force:
+        print(f"fdmguard: {target} exists and differs; use --force to overwrite", file=sys.stderr)
+        return EXIT_USAGE
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(text, encoding="utf-8")
+    print(f"installed {target}")
+    return EXIT_PASS
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -267,6 +319,15 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("options", help="YAML or JSON options file")
     s.add_argument("--json", action="store_true")
     s.set_defaults(func=cmd_tradeoff)
+
+    s = sub.add_parser("skill", help="print the bundled agent skill (SKILL.md) or install it")
+    s.add_argument(
+        "--install",
+        metavar="DIR",
+        help="skills directory, e.g. ~/.claude/skills or .claude/skills; writes DIR/fdmguard/SKILL.md",
+    )
+    s.add_argument("--force", action="store_true", help="overwrite a different existing SKILL.md")
+    s.set_defaults(func=cmd_skill)
     return p
 
 
@@ -279,6 +340,8 @@ def main(argv: list[str] | None = None) -> int:
         return args.func(args)
     except (MeshError, TradeoffError, ValueError, FileNotFoundError, KeyError) as e:
         print(f"fdmguard: error: {e}", file=sys.stderr)
+        if getattr(args, "json", False):
+            return _emit(args.cmd, EXIT_USAGE, [], error=str(e))
         return EXIT_USAGE
 
 

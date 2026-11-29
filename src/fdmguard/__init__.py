@@ -3,4 +3,4 @@
 A part that prints beautifully but cannot be assembled is a failed part.
 """
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"

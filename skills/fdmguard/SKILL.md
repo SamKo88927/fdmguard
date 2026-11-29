@@ -29,7 +29,11 @@ as an option, compare all options in one table, and let a human decide.
 ```sh
 uv tool install fdmguard     # or: pip install fdmguard
 uvx fdmguard --help          # or run it without installing
+fdmguard skill --install ~/.claude/skills   # install or update this skill
 ```
+
+Add `--json` to any check for one machine-readable JSON document per call; still trust the exit code
+(format: docs/JSON.md in the repository).
 
 ## Check order
 
@@ -37,7 +41,6 @@ Run the checks in this order, on EVERY option you are comparing (the original
 included). Do not stop at the first FAIL: record every result, because a
 failing option still belongs in the trade-off table as "gated out". Exit code
 0 = PASS, 1 = FAIL (or nothing checked), 2 = bad input (never a pass).
-Add `--json` to any command for machine-readable output; still trust the exit code.
 
 1. **insertion** (every pair of mating parts, along the real assembly path)
    ```sh

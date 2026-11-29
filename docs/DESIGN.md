@@ -2,10 +2,10 @@
 
 | Field | Value |
 |---|---|
-| Status | Draft (describes v0.1.0, alpha) |
+| Status | Draft (describes v0.2.0, alpha) |
 | Author | Sam Ko |
 | Created | 2026-11-29 |
-| Last updated | 2026-11-29 |
+| Last updated | 2026-11-29 (0.2.0) |
 | Discussion | GitHub issues (after the repository is public) |
 
 ## 1. Summary
@@ -95,8 +95,11 @@ contract:
 | 1 | FAIL, or nothing was checked |
 | 2 | Bad input (missing file, open or empty mesh) |
 
-Every subcommand also accepts `--json`, which prints a machine-readable
-result with the same pass/fail decision as the exit code.
+Every subcommand also accepts `--json`. It prints exactly one JSON document
+per call, with a versioned envelope (`schema_version`, `check`, `status`,
+`pass`, `exit_code`, `results`) whose decision always matches the exit code.
+The format is specified in [JSON.md](JSON.md). `fdmguard skill` prints or
+installs the bundled agent skill.
 
 "Nothing checked" and bad input are never reported as a pass. This rule is
 the most important property for agent use. An agent that only reads exit
@@ -239,7 +242,8 @@ case can be reproduced. The cost is that the examples are less realistic.
 | Alternative | Why not chosen |
 |---|---|
 | Interference detection in a CAD tool (SolidWorks, Inventor, Onshape) | Interactive and commercial; an agent cannot run it in a script or cite its result. |
-| FreeCAD Animate collision detector | Needs an animation set up in a GUI; it is not a CLI gate. |
+| FreeCAD Animate collision detector | A GUI check at the current pose; not a path sweep and not a CLI gate. |
+| cadclaw (agent CAD validation gates) | Checks interference at the assembled pose only; its docs say it does not sweep motion. Complementary, not a replacement. |
 | python-fcl continuous collision | Gives a boolean or a time of contact, not an overlap volume per step or allowed regions (see D1). It is a possible faster pre-filter later. |
 | Choose the orientation from slicer support estimates | This is the F5 failure mode. Support percentage alone is a print metric, not a function gate. |
 | Wall-thickness ray casting for thin features | Misses F3 (strips across a layer) and does not detect topology changes (F2). |
@@ -260,7 +264,7 @@ See [PRIOR_ART.md](PRIOR_ART.md) for the survey.
 
 ## 11. Test plan
 
-- Unit and CLI tests (43 test functions, 46 test cases) cover each check, with
+- Unit and CLI tests (48 test functions, 51 test cases) cover each check, with
   a failing and a passing synthetic case for F1-F5. They also cover the
   exit-code contract (PASS, FAIL, bad input, nothing checked) and the
   trade-off ranking rules.
@@ -273,8 +277,9 @@ See [PRIOR_ART.md](PRIOR_ART.md) for the survey.
 
 | Stage | Criteria |
 |---|---|
-| 0.1 alpha (current) | Six checks; synthetic reproductions of F1-F5; exit-code contract; skill; CI green on every supported Python version. |
-| 0.x beta | a documented, versioned JSON schema for the `--json` output of every subcommand; at least one public, licensed real-world example; hole and clearance defaults compared with calibration prints on at least two printers; at least one outside user report. |
+| 0.1 alpha | Six checks; synthetic reproductions of F1-F5; exit-code contract; skill; CI green on every supported Python version. |
+| 0.2 alpha (current) | One versioned JSON document per call on every subcommand (docs/JSON.md); bundled skill with `fdmguard skill --install`; automated PyPI releases. |
+| 0.x beta | at least one public, licensed real-world example; hole and clearance defaults compared with calibration prints on at least two printers; at least one outside user report. |
 | 1.0 stable | Stable CLI flags and JSON schema with a deprecation policy; rotational or multi-leg insertion paths; documented performance limits (mesh size and number of steps). |
 
 ## 13. Compatibility

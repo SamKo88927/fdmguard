@@ -169,32 +169,64 @@ def _json_out(capsys, argv):
     import json
 
     code = main(argv)
-    return code, json.loads(capsys.readouterr().out)
+    out = capsys.readouterr().out
+    doc = json.loads(out)  # exactly one JSON document per invocation
+    assert doc["schema_version"] == 1 and doc["tool"] == "fdmguard"
+    assert doc["exit_code"] == code and doc["pass"] is (code == 0)
+    assert doc["status"] == {0: "PASS", 1: "FAIL", 2: "ERROR"}[code]
+    assert doc["check"] == argv[0]
+    return code, doc
 
 
-def test_json_stability(meshes, capsys):
-    code, d = _json_out(capsys, ["stability", str(meshes / "post_on_edge.stl"), "--json"])
-    assert code == 1 and d["pass"] is False and d["failures"]
-    code, d = _json_out(capsys, ["stability", str(meshes / "post_face_down.stl"), "--json"])
-    assert code == 0 and d["pass"] is True and d["first_layer_contact"] > 100
+def test_json_stability_multi_mesh_is_one_document(meshes, capsys):
+    code, d = _json_out(
+        capsys, ["stability", str(meshes / "post_on_edge.stl"), str(meshes / "post_face_down.stl"), "--json"]
+    )
+    assert code == 1 and len(d["results"]) == 2
+    edge, face = d["results"]
+    assert edge["pass"] is False and edge["failures"] and edge["status"] == "FAIL"
+    assert face["pass"] is True and face["first_layer_contact"] > 100
 
 
 def test_json_holes(meshes, capsys):
     code, d = _json_out(
         capsys, ["holes", "--pin", "1.75", "--fit", "slip", str(meshes / "pin_block_d1.90.stl"), "--json"]
     )
-    assert code == 1 and d["status"] == "FAIL"
+    assert code == 1 and d["results"][0]["status"] == "FAIL"
     code, d = _json_out(
         capsys, ["holes", "--pin", "1.75", "--fit", "slip", str(meshes / "pin_block_d2.10.stl"), "--json"]
     )
-    assert code == 0 and d["status"] == "PASS" and d["holes"]
+    assert code == 0 and d["results"][0]["holes"] and d["results"][0]["holes"][0]["ok"] is True
     code, d = _json_out(capsys, ["holes", "--pin", "1.75", "--fit", "slip", "--json"])
-    assert code == 0 and abs(d["recommended"]["slip"] - 2.1) < 1e-9
+    assert code == 0 and d["results"] == [] and abs(d["recommended"]["slip"] - 2.1) < 1e-9
 
 
 def test_json_holes_nothing_checked_is_not_pass(meshes, capsys):
     code, d = _json_out(capsys, ["holes", "--pin", "1.75", "--up", "x", str(meshes / "pin_block_d2.10.stl"), "--json"])
-    assert code == 1 and d["pass"] is False
+    assert code == 1 and d["results"][0]["status"] == "NOTHING_CHECKED"
+
+
+def test_json_necks_and_strips(meshes, capsys):
+    code, d = _json_out(
+        capsys, ["necks", str(meshes / "split_neck_0.5x0.9.stl"), str(meshes / "split_neck_1.6x2.0.stl"), "--json"]
+    )
+    assert code == 1 and [r["status"] for r in d["results"]] == ["NECK", "PASS"]
+    code, d = _json_out(capsys, ["strips", str(meshes / "plate_strips_1.7_1.2.stl"), "--json"])
+    assert code == 1 and d["results"][0]["thin_fraction"] > 0
+    code, d = _json_out(capsys, ["strips", str(meshes / "plate_strips_2.4.stl"), "--json"])
+    assert code == 0 and d["results"][0]["pass"] is True
+
+
+def test_json_insertion(meshes, capsys):
+    argv = ["insertion", str(meshes / "insert_rim.stl"), str(meshes / "socket_seated_only.stl"), "--direction=-z"]
+    code, d = _json_out(capsys, [*argv, "--json"])
+    r = d["results"][0]
+    assert code == 1 and r["seated_only_pass"] is True and r["pass"] is False and r["moving"] == "insert_rim.stl"
+
+
+def test_json_bad_input_is_error_document(tmp_path, capsys):
+    code, d = _json_out(capsys, ["stability", str(tmp_path / "missing.stl"), "--json"])
+    assert code == 2 and d["error"] and d["results"] == []
 
 
 def test_json_tradeoff(meshes, tmp_path, capsys):
@@ -208,5 +240,27 @@ def test_json_tradeoff(meshes, tmp_path, capsys):
     shutil.copytree(meshes, tmp_path / "out")
     code, d = _json_out(capsys, ["tradeoff", str(yaml_path), "--json"])
     assert code == 0 and d["recommended"] == "original"
-    status = {o["name"]: o["function_gates"] for o in d["options"]}
+    status = {o["name"]: o["status"] for o in d["results"]}
     assert status["diagonal, min support"] == "FAIL"
+    assert status["split + keel, swept pocket"] == "UNVERIFIED"
+
+
+def test_bundled_skill_matches_repo_copy():
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1]
+    bundled = (root / "src" / "fdmguard" / "skill" / "SKILL.md").read_text(encoding="utf-8")
+    assert bundled == (root / "skills" / "fdmguard" / "SKILL.md").read_text(encoding="utf-8"), (
+        "skills/fdmguard/SKILL.md and src/fdmguard/skill/SKILL.md must be identical"
+    )
+
+
+def test_skill_install(tmp_path, capsys):
+    assert main(["skill", "--install", str(tmp_path)]) == 0
+    target = tmp_path / "fdmguard" / "SKILL.md"
+    assert target.read_text(encoding="utf-8").startswith("---\nname: fdmguard")
+    target.write_text("edited")
+    assert main(["skill", "--install", str(tmp_path)]) == 2  # refuses to overwrite a different file
+    assert main(["skill", "--install", str(tmp_path), "--force"]) == 0
+    capsys.readouterr()
+    assert main(["skill"]) == 0 and "fdmguard" in capsys.readouterr().out
