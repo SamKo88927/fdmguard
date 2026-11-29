@@ -4,6 +4,10 @@ All notable changes are recorded here. Versions follow
 [semantic versioning](https://semver.org/); before 1.0, minor versions may
 change CLI flags and output formats.
 
+## Unreleased
+
+- Dockerfile that runs the MCP server over stdio (for MCP directories such as Glama).
+
 ## 0.4.1 - 2026-11-29
 
 ### Added

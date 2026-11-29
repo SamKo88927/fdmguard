@@ -373,6 +373,9 @@ Other clients:
 
 Pass absolute mesh paths. The server reads only the files it is given.
 
+Docker: `docker build -t fdmguard .` then `docker run -i --rm -v "$PWD:/work" fdmguard`
+(pass `/work/...` paths).
+
 ## Agent skill
 
 The skill ships inside the package:
