@@ -2,10 +2,10 @@
 
 | Field | Value |
 |---|---|
-| Status | Draft (describes v0.3.0, alpha) |
+| Status | Draft (describes v0.4.0, alpha) |
 | Author | Sam Ko |
 | Created | 2026-11-29 |
-| Last updated | 2026-11-29 (0.3.0) |
+| Last updated | 2026-11-29 (0.4.0) |
 | Discussion | GitHub issues (after the repository is public) |
 
 ## 1. Summary
@@ -62,7 +62,7 @@ impossible to assemble.
 - N1. Not a slicer. fdmguard does not compute toolpaths, real support volume or print time.
 - N2. Not a print simulation. Warping, thermal shrinkage, bed adhesion and
   nozzle forces are not modelled.
-- N3. Not a path planner. It checks a path given by the user. It does not search for one.
+- N3. Not a path planner. It checks a path given by the user (straight moves and rotations). It does not search for one.
 - N4. No automatic repair. fdmguard reports problems and does not change
   geometry. The one exception is the `swept_volume` helper, which a caller can
   use to cut a pocket explicitly.
@@ -125,9 +125,14 @@ The README gives the full options and real outputs on synthetic examples.
 ### 7.1 insertion
 
 - Input: the moving mesh in its seated pose, one or more fixed meshes, a
-  direction, a travel length and a step.
+  direction, a travel length and a step, or a path of legs (straight moves
+  and rotations about fixed axes) in assembly order.
 - The moving part is translated from `seated - direction * travel` to the
-  seated pose. The exact seated pose is always the last step.
+  seated pose. The exact seated pose is always the last step. With a path,
+  the pose at the start of each leg is found by undoing the later legs from
+  the seated pose; each leg boundary is tested once. Rotation steps are sized
+  from the largest vertex distance to the axis so that the chord is at most
+  `step`. A check is capped at 5000 steps.
 - FDM over-size: by default (`inplane`) the moving part is the union of copies
   translated by `grow` in 8 directions perpendicular to travel. This does not
   grow the stop face, so a seated part that rests on a floor does not report
@@ -136,7 +141,8 @@ The README gives the full options and real outputs on synthetic examples.
   (manifold3d). It is split into the volume outside and inside the declared
   allowed (snap) regions.
 - PASS requires all three conditions:
-  1. The start pose is outside every fixed part's bounding box.
+  1. The start pose is outside every fixed part's bounding box (for a path:
+     only when the first leg is a straight move).
   2. At every step, the overlap outside the allowed regions is 0, with a noise floor of 1e-3 mm³.
   3. Each connected piece of overlap inside the allowed regions is no longer than `--max-snap-length`.
 - The seated-only result is always printed beside the path result, so the
@@ -233,6 +239,21 @@ not capture. Decision: suggest the least-change passing option, unless another
 option Pareto-dominates it. Consequence: fdmguard is conservative. It can
 recommend the original when a split option has fewer supports.
 
+**D7. On a rotation leg, grow radially and along the axis, not tangentially.**
+Context: D2 does not grow the stop face along a straight path. For a rotation
+the motion at each point is tangential, so the matching rule is to grow
+perpendicular to the tangent: radially (towards and away from the axis) and
+along the axis. Moving only mesh vertices radially under-grows the middle of
+a wide flat face (to about 0.77 x grow in the flat-face test). Decision: refine
+edges to 1 mm, offset every vertex by `grow` along its own radial direction
+(inwards and outwards), add copies shifted by `grow` along the axis, and take
+the union. The grown part must be valid and contain the original, or the
+check returns an error. Consequence: a face the part rotates against (a
+tangential stop) is not grown, as in D2. Tests at the clearance boundary
+(0.08 mm fails and 0.12 mm passes with a 0.1 mm grow) cover a round pin in a
+bore, a square pin and a wide flat face. `--grow-mode full` still uses a
+Minkowski sum for every leg.
+
 **D6. Use only synthetic examples.**
 Context: the failures happened on third-party geometry. Decision: every
 example, test and figure is generated in code (`synthetic.py`). Consequence:
@@ -261,12 +282,12 @@ See [PRIOR_ART.md](PRIOR_ART.md) for the survey.
 | A step size larger than a short feature misses it. | The default is 0.25 mm. The step is configurable. The exact seated pose is always checked. |
 | Agents declare large allowed regions to make a check pass. | Length limit per connected overlap (D3), and a depth warning. |
 | Booleans fail on non-manifold meshes. | Bad input exits with code 2 and is never reported as a pass. |
-| Straight-line paths do not cover hinged or rotating parts. | Documented limit. Split the motion into several runs. Rotational sweeps are on the roadmap. |
+| Rotation grow could under-grow and give a false PASS. | D7: radial offset after refining edges to 1 mm, guarded (the grown part must contain the original); tests at the clearance boundary for a round pin, a square pin and a wide flat face. Screw motions are not supported. |
 | Stability is geometry-only and can pass a part that detaches. | Documented as a screen. It warns at a lower ratio. Brims and adhesion are out of scope (N2). |
 
 ## 11. Test plan
 
-- Unit and CLI tests (54 test functions, 57 test cases, including the MCP server through an in-process client) cover each check, with
+- Unit and CLI tests (70 test functions, 80 test cases, including the MCP server through an in-process client) cover each check, with
   a failing and a passing synthetic case for F1-F5. They also cover the
   exit-code contract (PASS, FAIL, bad input, nothing checked) and the
   trade-off ranking rules.
@@ -281,9 +302,10 @@ See [PRIOR_ART.md](PRIOR_ART.md) for the survey.
 |---|---|
 | 0.1 alpha | Six checks; synthetic reproductions of F1-F5; exit-code contract; skill; CI green on every supported Python version. |
 | 0.2 alpha | One versioned JSON document per call on every subcommand (docs/JSON.md); bundled skill with `fdmguard skill --install`; automated PyPI releases. |
-| 0.3 alpha (current) | MCP server (`fdmguard serve`) listed in the MCP Registry; strict JSON. |
+| 0.3 alpha | MCP server (`fdmguard serve`) listed in the MCP Registry; strict JSON. |
+| 0.4 alpha (current) | Rotation and multi-leg insertion paths (`--path`), with bayonet and hinge cases. |
 | 0.x beta | at least one public, licensed real-world example; hole and clearance defaults compared with calibration prints on at least two printers; at least one outside user report. |
-| 1.0 stable | Stable CLI flags and JSON schema with a deprecation policy; rotational or multi-leg insertion paths; documented performance limits (mesh size and number of steps). |
+| 1.0 stable | Stable CLI flags and JSON schema with a deprecation policy; documented performance limits (mesh size and number of steps). |
 
 ## 13. Compatibility
 
@@ -303,6 +325,5 @@ flags and the JSON schema follow semantic versioning.
 
 ## 15. Future work
 
-- Rotational and multi-leg insertion sweeps.
 - A continuous-collision pre-filter, so that only the steps near contact need exact booleans.
 - Snap-fit deflection estimates from cantilever beam formulas.

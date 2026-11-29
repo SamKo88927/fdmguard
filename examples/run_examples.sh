@@ -42,6 +42,20 @@ run 1 insertion $O/insert_rim.stl $O/socket_seated_only.stl --direction=-z --tra
 echo "### 4f. zero seat clearance as drawn in CAD"
 run 1 insertion $O/insert_zero_clearance.stl $O/socket_plain.stl --direction=-z --travel 20
 
+echo; echo "## 4g. bayonet: slide, then twist (multi-leg path)"
+echo "### BAD: lug recess carved at the seated pose only (seated passes, path fails)"
+run 1 insertion $O/bayonet_plug.stl $O/bayonet_socket_seated_only.stl --path examples/bayonet_path.yaml
+echo "### FIXED: L-channel cut by the lug swept along the path"
+run 0 insertion $O/bayonet_plug.stl $O/bayonet_socket_swept.stl --path examples/bayonet_path.yaml
+echo "### BAD: channel twists the wrong way (mirrored)"
+run 1 insertion $O/bayonet_plug.stl $O/bayonet_socket_mirrored.stl --path examples/bayonet_path.yaml
+
+echo; echo "## 4h. hinge: swing about an axis (rotation path)"
+echo "### BAD: front lip inside the leaf's swing (clear when closed)"
+run 1 insertion $O/hinge_leaf.stl $O/hinge_frame_lip.stl --path examples/hinge_path.yaml
+echo "### FIXED: lip beyond the swing radius"
+run 0 insertion $O/hinge_leaf.stl $O/hinge_frame_clear.stl --path examples/hinge_path.yaml
+
 echo; echo "## 5. print-orientation stability"
 run 1 stability $O/post_on_edge.stl
 run 0 stability $O/post_face_down.stl

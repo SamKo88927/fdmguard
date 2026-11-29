@@ -115,17 +115,21 @@ def cmd_insertion(a) -> int:
     moving = load_mesh(a.moving)
     fixed = {Path(p).stem: load_mesh(p) for p in a.fixed}
     allowed = [Box.parse(b) for b in a.allow]
+    if a.path is not None and (a.direction is not None or a.travel is not None):
+        raise ValueError("use either --path or --direction/--travel, not both")
     r = check_insertion(
         moving,
         fixed,
-        a.direction,
-        a.travel,
+        a.direction if a.direction is not None else [0.0, 0.0, -1.0],
+        a.travel if a.travel is not None else 20.0,
         a.step,
         a.grow,
         allowed,
         a.grow_mode,
         a.max_snap_length,
         not a.no_start_check,
+        a.warn_snap_depth,
+        path=a.path,
     )
     code = EXIT_PASS if r.passed else EXIT_FAIL
     if a.json:
@@ -315,10 +319,14 @@ def build_parser() -> argparse.ArgumentParser:
     s = sub.add_parser("insertion", help="sweep a moving part along its insertion path into fixed part(s)")
     s.add_argument("moving", help="moving part mesh, in its SEATED pose")
     s.add_argument("fixed", nargs="+", help="fixed part mesh(es)")
+    s.add_argument("--direction", "-d", type=_vec, default=None, help="insertion motion direction (default -z)")
+    s.add_argument("--travel", "-t", type=float, default=None, help="path length in mm before seated (default 20)")
     s.add_argument(
-        "--direction", "-d", type=_vec, default=[0.0, 0.0, -1.0], help="insertion motion direction (default -z)"
+        "--path",
+        metavar="FILE_OR_JSON",
+        help="multi-leg path (translate / rotate legs in assembly order, ending seated): a YAML/JSON file or inline "
+        "JSON. Replaces --direction and --travel.",
     )
-    s.add_argument("--travel", "-t", type=float, default=20.0, help="path length in mm before seated (default 20)")
     s.add_argument("--step", type=float, default=0.25, help="step in mm (default 0.25)")
     s.add_argument("--grow", type=float, default=0.1, help="FDM over-size of the moving part in mm (default 0.1)")
     s.add_argument("--grow-mode", choices=["inplane", "full"], default="inplane")

@@ -43,9 +43,13 @@ All lengths are in mm, areas in mm², volumes in mm³. The output is strict JSON
 not finite (for example `slenderness` when nothing touches the bed) is `null`.
 
 **insertion**: `moving`, `fixed` (file names), `seated_only_pass`,
-`start_clear`, `direction`, `travel`, `step`, `grow`, `steps` (list of
-`index`, `to_go`, `overlap`, `outside`, `inside`), `snaps` (overlap pieces
-inside allowed regions), `warnings`. The pattern `seated_only_pass: true,
+`start_clear`, `direction`, `travel`, `path`, `step`, `grow`, `steps` (list of
+`index`, `leg`, `to_go`, `unit`, `overlap`, `outside`, `inside`), `snaps`
+(overlap pieces inside allowed regions), `warnings`. For a straight path,
+`path` is `null`, every step has `leg` 0 and `unit` `"mm"`. With `--path`,
+`path` lists the legs, `travel` is `null`, `direction` is the first leg's
+direction (or `null` if it is a rotation), and `to_go` is the distance left on
+that step's leg in its `unit` (`"mm"` or `"deg"`). The pattern `seated_only_pass: true,
 pass: false` means the part is clear at the seated pose but cannot travel there.
 
 **necks**: `mesh`, `radius`, `pitch`, `components` (bodies in the input),
@@ -78,7 +82,7 @@ $ fdmguard holes --pin 1.75 --fit slip --json
 {
   "schema_version": 1,
   "tool": "fdmguard",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "check": "holes",
   "status": "PASS",
   "pass": true,
@@ -94,7 +98,7 @@ $ fdmguard stability nope.stl --json
 {
   "schema_version": 1,
   "tool": "fdmguard",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "check": "stability",
   "status": "ERROR",
   "pass": false,

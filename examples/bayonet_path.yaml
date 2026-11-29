@@ -1,0 +1,5 @@
+# Bayonet: slide the plug down the tube with its lug at +X, then twist +90 deg about Z.
+# Legs are in assembly order; the last leg ends at the SEATED pose of the moving mesh.
+legs:
+  - translate: {direction: -z, distance: 25}
+  - rotate: {axis: z, point: [0, 0, 0], angle: 90}

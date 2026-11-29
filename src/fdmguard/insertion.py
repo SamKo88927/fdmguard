@@ -55,6 +55,8 @@ class StepResult:
     overlap: dict[str, float]  # total overlap per fixed part
     outside: dict[str, float]  # overlap outside allowed regions per fixed part
     inside: dict[str, float]  # overlap inside allowed regions per fixed part
+    leg: int = 0  # path leg (0 for a straight path)
+    unit: str = "mm"  # unit of offset: mm, or deg on a rotation leg
 
     @property
     def outside_total(self) -> float:
@@ -83,6 +85,7 @@ class InsertionResult:
     start_clear: bool
     max_snap_length: float
     warnings: list[str] = field(default_factory=list)
+    path: list[dict] | None = None  # legs, when checked along a multi-leg / rotation path
 
     @property
     def seated_pass(self) -> bool:
@@ -194,6 +197,7 @@ def _step_offsets(travel: float, step: float) -> list[float]:
 
 
 def _measure(moved: m3d.Manifold, fixed: dict[str, m3d.Manifold], allowed: m3d.Manifold | None, boxes, d, snaps):
+    """Overlap of the moved part with each fixed part. ``d`` is the motion direction, or a function of a point."""
     overlap, outside, inside = {}, {}, {}
     for name, f in fixed.items():
         inter = moved ^ f
@@ -208,7 +212,12 @@ def _measure(moved: m3d.Manifold, fixed: dict[str, m3d.Manifold], allowed: m3d.M
                 pv = piece.volume()
                 if pv <= EPS_VOLUME:
                     continue
-                length, depth = _extent_in_plane(piece, d)
+                if callable(d):
+                    b = piece.bounding_box()
+                    dd = d(np.array([(b[0] + b[3]) / 2, (b[1] + b[4]) / 2, (b[2] + b[5]) / 2]))
+                else:
+                    dd = d
+                length, depth = _extent_in_plane(piece, dd)
                 rep = snaps[_owner_box(piece, boxes)]
                 rep.max_volume = max(rep.max_volume, pv)
                 rep.max_length = max(rep.max_length, length)
@@ -231,10 +240,17 @@ def check_insertion(
     max_snap_length: float = 12.0,
     require_clear_start: bool = True,
     warn_snap_depth: float = 1.0,
+    path=None,
 ) -> InsertionResult:
+    """Sweep ``moving`` (SEATED pose) into ``fixed``. With ``path`` (legs, see fdmguard.path), direction and travel
+    are ignored and the part follows the legs in assembly order, ending at the seated pose."""
     check_solid(moving, "moving")
     for name, f in fixed.items():
         check_solid(f, name)
+    if path is not None:
+        return _check_path(
+            moving, fixed, path, step, grow, allowed, grow_mode, max_snap_length, require_clear_start, warn_snap_depth
+        )
     if travel <= 0:
         raise ValueError("travel must be > 0")
     d = _unit(direction)
@@ -265,18 +281,7 @@ def check_insertion(
         ov, out, ins = _measure(moved, fixed, allowed_solid, boxes, d, snaps)
         steps.append(StepResult(i, off, ov, out, ins))
 
-    for rep in snaps:
-        rep.too_long = rep.max_length > max_snap_length
-        if rep.too_long:
-            warnings.append(
-                f"allowed region '{rep.name}': overlap is {rep.max_length:.1f} mm long (> {max_snap_length:g} mm). "
-                "A long rigid rim is an undercut, not a snap."
-            )
-        if rep.max_depth > warn_snap_depth:
-            warnings.append(
-                f"allowed region '{rep.name}': overlap is {rep.max_depth:.2f} mm deep (> {warn_snap_depth:g} mm). "
-                "Check that the snap can really flex that far in PLA."
-            )
+    _judge_snaps(snaps, max_snap_length, warn_snap_depth, warnings)
     return InsertionResult(
         steps=steps,
         seated=steps[-1],
@@ -292,13 +297,122 @@ def check_insertion(
     )
 
 
-def swept_volume(moving: m3d.Manifold, direction, travel: float, step: float = 0.25) -> m3d.Manifold:
+def _judge_snaps(snaps: list[SnapReport], max_snap_length: float, warn_snap_depth: float, warnings: list[str]) -> None:
+    for rep in snaps:
+        rep.too_long = rep.max_length > max_snap_length
+        if rep.too_long:
+            warnings.append(
+                f"allowed region '{rep.name}': overlap is {rep.max_length:.1f} mm long (> {max_snap_length:g} mm). "
+                "A long rigid rim is an undercut, not a snap."
+            )
+        if rep.max_depth > warn_snap_depth:
+            warnings.append(
+                f"allowed region '{rep.name}': overlap is {rep.max_depth:.2f} mm deep (> {warn_snap_depth:g} mm). "
+                "Check that the snap can really flex that far in PLA."
+            )
+
+
+def _grow_for_leg(solid: m3d.Manifold, grow: float, leg, grow_mode: str) -> m3d.Manifold:
+    from .path import grow_rotating
+
+    if grow <= 0:
+        return solid
+    if leg.kind == "translate" or grow_mode == "full":
+        return grow_solid(solid, grow, leg.direction, grow_mode)
+    return grow_rotating(solid, grow, leg)
+
+
+def _check_path(moving, fixed, path, step, grow, allowed, grow_mode, max_snap_length, require_clear_start, warn_depth):
+    from .path import MAX_STEPS, Leg, apply, leg_fractions, local_direction, parse_path, start_poses
+
+    legs = path if isinstance(path, list) and path and all(isinstance(x, Leg) for x in path) else parse_path(path)
+    if grow_mode not in ("inplane", "full"):
+        raise ValueError("grow mode must be 'inplane' or 'full'")
+    boxes = list(allowed or [])
+    allowed_solid = m3d.Manifold.batch_boolean([b.solid() for b in boxes], m3d.OpType.Add) if boxes else None
+    snaps = [SnapReport(b.name) for b in boxes]
+    warnings: list[str] = []
+    starts = start_poses(legs)
+
+    # Grow each leg's part as posed at the start of that leg, relative to that leg's direction or axis.
+    grown_at_start = []
+    for leg, pose in zip(legs, starts):
+        posed = apply(moving, pose)
+        grown_at_start.append((posed, _grow_for_leg(posed, grow, leg, grow_mode)))
+
+    # A path that starts with a straight move must start outside every fixed part's bounding box, as for a straight
+    # path. A path that starts with a rotation (a hinge) starts next to the fixed part by nature; its start pose is
+    # still checked for overlap as step 0.
+    start_clear = legs[0].kind != "translate" or all(_aabb_disjoint(grown_at_start[0][1], f) for f in fixed.values())
+    if not start_clear:
+        msg = (
+            "start pose of the path is still inside a fixed part's bounding box: lengthen the first leg so the part "
+            "starts fully outside, or the pocket mouth may never be tested"
+        )
+        if require_clear_start:
+            warnings.append(msg)
+        else:
+            warnings.append(msg + " (ignored: require_clear_start=False)")
+            start_clear = True
+
+    plan = []
+    for k, (leg, (posed, _)) in enumerate(zip(legs, grown_at_start)):
+        fr = leg_fractions(posed, leg, step)
+        plan.append(fr if k == 0 else fr[1:])  # leg boundaries are tested once
+    if sum(len(f) for f in plan) > MAX_STEPS:
+        raise ValueError(f"path needs more than {MAX_STEPS} steps; use a larger --step")
+
+    steps: list[StepResult] = []
+    for k, (leg, (_, grown), fracs) in enumerate(zip(legs, grown_at_start, plan)):
+        for s in fracs:
+            m = leg.matrix(s)
+            moved = grown.transform(m[:3, :4])
+
+            def dfun(c, leg=leg, m=m):
+                return local_direction(leg, c, m)
+
+            ov, out, ins = _measure(moved, fixed, allowed_solid, boxes, dfun, snaps)
+            remaining = leg.length * (1.0 - s)
+            steps.append(StepResult(len(steps), remaining, ov, out, ins, leg=k, unit=leg.unit))
+    steps[-1].offset = 0.0
+    _judge_snaps(snaps, max_snap_length, warn_depth, warnings)
+    first = legs[0]
+    return InsertionResult(
+        steps=steps,
+        seated=steps[-1],
+        snaps=snaps,
+        fixed_names=list(fixed),
+        direction=tuple(first.direction) if first.kind == "translate" else None,  # type: ignore[arg-type]
+        travel=None,  # type: ignore[arg-type]
+        step=step,
+        grow=grow,
+        start_clear=start_clear,
+        max_snap_length=max_snap_length,
+        warnings=warnings,
+        path=[leg.to_dict() for leg in legs],
+    )
+
+
+def swept_volume(moving: m3d.Manifold, direction=None, travel: float | None = None, step: float = 0.25, path=None):
     """Union of the moving part at every step along the path (seated pose included).
 
     Exact for faces parallel to the travel direction; elsewhere it leaves
     scallops no larger than ``step``. Use it to cut a pocket that admits the
-    part along its real path, not only at the seated pose.
+    part along its real path, not only at the seated pose. With ``path`` (legs),
+    direction and travel are ignored.
     """
+    if path is not None:
+        from .path import apply, leg_fractions, parse_path, start_poses
+
+        legs = parse_path(path)
+        parts = []
+        for k, (leg, pose) in enumerate(zip(legs, start_poses(legs))):
+            posed = apply(moving, pose)
+            for s in leg_fractions(posed, leg, step)[(1 if k else 0) :]:
+                parts.append(apply(posed, leg.matrix(s)))
+        return m3d.Manifold.batch_boolean(parts, m3d.OpType.Add)
+    if direction is None or travel is None:
+        raise ValueError("swept_volume needs direction and travel, or path")
     d = _unit(direction)
     parts = [moving.translate((-d * off).tolist()) for off in _step_offsets(travel, step)]
     return m3d.Manifold.batch_boolean(parts, m3d.OpType.Add)
@@ -307,14 +421,16 @@ def swept_volume(moving: m3d.Manifold, direction, travel: float, step: float = 0
 def format_table(res: InsertionResult, full: bool = False) -> str:
     """Markdown table of the sweep plus the seated-only comparison."""
     names = res.fixed_names
-    head = ["step", "to go (mm)"]
+    head = ["step", "leg", "to go"] if res.path else ["step", "to go (mm)"]
     for n in names:
         head += [f"{n} overlap", f"{n} outside allowed", f"{n} in allowed"]
     head.append("ok")
     lines = ["| " + " | ".join(head) + " |", "|" + "---|" * len(head)]
 
     def row(s: StepResult) -> str:
-        cells = [str(s.index), f"{s.offset:.2f}"]
+        cells = (
+            [str(s.index), str(s.leg), f"{s.offset:.2f} {s.unit}"] if res.path else [str(s.index), f"{s.offset:.2f}"]
+        )
         for n in names:
             cells += [f"{s.overlap[n]:.3f}", f"{s.outside[n]:.3f}", f"{s.inside[n]:.3f}"]
         cells.append("yes" if s.outside_total <= EPS_VOLUME else "NO")
@@ -335,7 +451,13 @@ def format_table(res: InsertionResult, full: bool = False) -> str:
     path = "PASS" if res.passed else "FAIL"
     worst = max(res.steps, key=lambda s: s.outside_total)
     out.append(f"seated-pose-only check : {seated}  (outside overlap {res.seated.outside_total:.3f} mm^3)")
-    sweep = f"{len(res.steps)} steps of {res.step:g} mm, grow {res.grow:g} mm"
+    if res.path:
+        legs = ", ".join(next(iter(leg)) for leg in res.path)
+        n_legs = f"{len(res.path)} leg" + ("s" if len(res.path) != 1 else "")
+        sweep = f"{len(res.steps)} steps along {n_legs} ({legs}), no point moves more than {res.step:g} mm"
+        sweep += f" per step, grow {res.grow:g} mm"
+    else:
+        sweep = f"{len(res.steps)} steps of {res.step:g} mm, grow {res.grow:g} mm"
     if worst.outside_total <= EPS_VOLUME:
         detail = f"no overlap outside allowed regions at any step; {sweep}"
         if any(r.too_long for r in res.snaps):
@@ -343,8 +465,9 @@ def format_table(res: InsertionResult, full: bool = False) -> str:
         if not res.start_clear:
             detail += "; but the start pose is not outside the fixed parts"
     else:
+        where = f"on leg {worst.leg} " if res.path else ""
         detail = (
-            f"worst step {worst.index} at {worst.offset:.2f} mm to go, "
+            f"worst step {worst.index} {where}at {worst.offset:.2f} {worst.unit} to go, "
             f"outside overlap {worst.outside_total:.3f} mm^3; {sweep}"
         )
     out.append(f"insertion-path sweep   : {path}  ({detail})")
@@ -371,8 +494,17 @@ def to_dict(res: InsertionResult) -> dict:
         "travel": res.travel,
         "step": res.step,
         "grow": res.grow,
+        "path": res.path,
         "steps": [
-            {"index": s.index, "to_go": s.offset, "overlap": s.overlap, "outside": s.outside, "inside": s.inside}
+            {
+                "index": s.index,
+                "leg": s.leg,
+                "to_go": s.offset,
+                "unit": s.unit,
+                "overlap": s.overlap,
+                "outside": s.outside,
+                "inside": s.inside,
+            }
             for s in res.steps
         ],
         "snaps": [vars(r) for r in res.snaps],

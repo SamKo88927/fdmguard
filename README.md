@@ -127,9 +127,63 @@ seated-pose-only check : PASS  (outside overlap 0.000 mm^3)
 insertion-path sweep   : PASS  (no overlap outside allowed regions at any step; 81 steps of 0.25 mm, grow 0.1 mm)
 ```
 
+#### Rotations and multi-leg paths (bayonets, hinges, slide-then-drop)
+
+`--path` replaces `--direction`/`--travel` with a list of legs in assembly
+order, ending at the seated pose. A leg is a straight move or a rotation about
+a fixed axis (degrees, right-handed):
+
+```yaml
+# examples/bayonet_path.yaml: slide down with the lug at +X, then twist 90 deg
+legs:
+  - translate: {direction: -z, distance: 25}
+  - rotate: {axis: z, point: [0, 0, 0], angle: 90}
+```
+
+```sh
+fdmguard insertion plug.stl socket.stl --path examples/bayonet_path.yaml
+fdmguard insertion leaf.stl frame.stl --path '[{"rotate": {"axis": "z", "angle": 90}}]'
+```
+
+Rotation steps are sized so that no point of the part moves more than
+`--step` between samples. On a rotation leg the part is grown radially and
+along the axis, not along its motion, so a face it rotates against is not
+grown. A path that starts with a straight move must start outside the fixed
+parts' bounding boxes. A path that starts with a rotation (a hinge) is only
+checked for overlap at its start pose.
+
+Real output, bayonet with the lug recess carved at the seated pose only:
+
+```text
+$ fdmguard insertion examples/out/bayonet_plug.stl examples/out/bayonet_socket_seated_only.stl --path examples/bayonet_path.yaml
+| step | leg | to go | bayonet_socket_seated_only overlap | bayonet_socket_seated_only outside allowed | bayonet_socket_seated_only in allowed | ok |
+|---|---|---|---|---|---|---|
+| 0 | 0 | 25.00 mm | 0.000 | 0.000 | 0.000 | yes |
+| 41 | 0 | 14.75 mm | 1.723 | 1.723 | 0.000 | NO |
+| 42 | 0 | 14.50 mm | 3.445 | 3.445 | 0.000 | NO |
+| 43 | 0 | 14.25 mm | 5.168 | 5.168 | 0.000 | NO |
+| 44 | 0 | 14.00 mm | 6.891 | 6.891 | 0.000 | NO |
+| 45 | 0 | 13.75 mm | 8.613 | 8.613 | 0.000 | NO |
+| ... | | | | | | |
+| 158 | 1 | 8.44 deg | 7.177 | 7.177 | 0.000 | NO |
+| 159 | 1 | 7.03 deg | 5.681 | 5.681 | 0.000 | NO |
+| 160 | 1 | 5.62 deg | 4.172 | 4.172 | 0.000 | NO |
+| 161 | 1 | 4.22 deg | 2.648 | 2.648 | 0.000 | NO |
+| 162 | 1 | 2.81 deg | 1.104 | 1.104 | 0.000 | NO |
+| 164 | 1 | 0.00 deg | 0.000 | 0.000 | 0.000 | yes |
+
+seated-pose-only check : PASS  (outside overlap 0.000 mm^3)
+insertion-path sweep   : FAIL  (worst step 116 on leg 1 at 67.50 deg to go, outside overlap 20.803 mm^3; 165 steps along 2 legs (translate, rotate), no point moves more than 0.25 mm per step, grow 0.1 mm)
+NOTE: seated pose is clear but the part cannot travel there. Seated-only clearance is not enough.
+```
+
+The socket whose L-channel is cut by the lug swept along the same path
+passes. A channel that twists the wrong way fails.
+
 Library helper: `fdmguard.insertion.swept_volume(moving, direction, travel)`
-returns the union of the moving part over the path. Subtract it (grown a
-little) from the fixed part to cut a pocket that admits the real motion.
+(or `swept_volume(moving, path=legs)`) returns the union of the moving part
+over the path. Subtract it (grown a little) from the fixed part to cut a
+pocket that admits the real motion.
 
 ### `necks`: thin joins left by splitting
 
@@ -277,7 +331,9 @@ fix: pin holes 1.9 vs 2.1 mm; a split part with a 0.5 x 0.9 mm neck vs a
 1.6 x 2.0 mm neck; a plate with 1.7 / 1.2 mm strips vs 2.4 mm strips; and the
 block-into-pocket pair (seated-only pocket, swept pocket, small snap tab with
 and without an allowed region, a long rim inside an "allowed" box, and zero
-seat clearance); and a 54 mm post balanced on an edge vs standing on a face.
+seat clearance); a 54 mm post balanced on an edge vs standing on a face; and
+rotation paths: a bayonet (seated-only recess, swept L-channel, mirrored
+channel) and a hinge leaf (lip inside the swing vs beyond it).
 
 ## MCP server
 
@@ -314,7 +370,7 @@ table instead of deciding silently.
 
 ## Limits
 
-- Straight-line insertion only. Rotations or multi-leg paths need several runs.
+- Insertion paths are straight moves and rotations about fixed axes. Screw motions (rotate and advance together) and free-form paths are not supported.
 - FDM over-size is modelled as a fixed grow. It is not a print or warp simulation.
 - Snap regions are axis-aligned boxes in the fixed parts' frame. The tool
   judges a snap by overlap length only; it does not compute stress or flex.

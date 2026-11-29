@@ -4,6 +4,27 @@ All notable changes are recorded here. Versions follow
 [semantic versioning](https://semver.org/); before 1.0, minor versions may
 change CLI flags and output formats.
 
+## 0.4.0 - 2026-11-29
+
+### Added
+
+- Rotation and multi-leg insertion paths (#1): `insertion --path` takes legs
+  in assembly order (`translate` and `rotate` about a fixed axis), ending at
+  the seated pose. Works in the MCP `check_insertion` tool (`path`), in
+  `tradeoff` check specs (`path:` list or file) and in `swept_volume`.
+- On a rotation leg the part is grown radially and along the axis (not along
+  its motion); see DESIGN.md D7.
+- Synthetic bayonet (seated-only recess, swept L-channel, mirrored channel)
+  and hinge (lip inside the swing, lip beyond it) cases; example path files
+  `examples/bayonet_path.yaml` and `examples/hinge_path.yaml`.
+- JSON: insertion results have `path`, and each step has `leg` and `unit`
+  (added keys; `schema_version` stays 1).
+
+### Fixed
+
+- `insertion --warn-snap-depth` was ignored by the CLI; it is now used.
+- `tradeoff` insertion specs now honour `grow_mode` and `max_snap_length`.
+
 ## 0.3.0 - 2026-11-29
 
 ### Added

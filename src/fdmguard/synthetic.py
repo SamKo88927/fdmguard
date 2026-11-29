@@ -1,4 +1,4 @@
-"""Synthetic geometry that reproduces four real FDM failure modes, plus a fixed version of each.
+"""Synthetic geometry that reproduces real FDM failure modes, plus a fixed version of each.
 
 Everything here is generated in code with manifold3d. No third-party or product
 meshes are used. Dimensions are chosen to match the failure, not any product.
@@ -153,6 +153,65 @@ def insert_on_edge() -> m3d.Manifold:
     return _drop(insert_with_snap_tab().rotate([45.0, 0.0, 0.0]))
 
 
+# --- 6. rotation paths: bayonet (slide, then twist) and hinge (swing) -----
+# Bayonet: a plug with one radial lug goes down a tube (-Z) with the lug at 0 deg (+X), then twists +90 deg about Z
+# so the lug ends at +Y. Hinge: a 30 mm leaf swings +90 deg about the Z axis from pointing -Y to pointing +X.
+
+BAYONET_PATH = [
+    {"translate": {"direction": "-z", "distance": 25.0}},
+    {"rotate": {"axis": "z", "point": [0.0, 0.0, 0.0], "angle": 90.0}},
+]
+HINGE_PATH = [{"rotate": {"axis": "z", "point": [0.0, 0.0, 0.0], "angle": 90.0}}]
+
+
+def _bayonet_tube() -> m3d.Manifold:
+    return cylinder_z(0, 0, 0, 20, 24.0) - cylinder_z(0, 0, -1, 21, 16.0)
+
+
+def _bayonet_lug(margin: float = 0.0) -> m3d.Manifold:
+    """The lug at its SEATED angle (+Y): 3 mm wide, radially 7.5-10 mm, z 5-8; grown by ``margin``."""
+    return box(-1.5 - margin, 7.5 - margin, 5.0 - margin, 1.5 + margin, 10.0 + margin, 8.0 + margin)
+
+
+def bayonet_plug() -> m3d.Manifold:
+    """Plug (seated): a 15.4 mm cylinder in a 16 mm bore (0.3 mm radial clearance) plus one lug."""
+    return cylinder_z(0, 0, 0, 20, 15.4) + _bayonet_lug()
+
+
+def bayonet_socket_seated_only() -> m3d.Manifold:
+    """BAD: the lug recess is carved only at the seated pose (+0.3 mm). No channel to get there."""
+    return _bayonet_tube() - _bayonet_lug(0.3)
+
+
+def bayonet_socket_swept(angle: float = 90.0) -> m3d.Manifold:
+    """FIXED: the L-shaped channel is cut by the lug (+0.3 mm) swept along the real path.
+
+    ``angle=-90`` cuts the circumferential channel on the wrong side (a mirrored mistake); it must fail.
+    """
+    path = [BAYONET_PATH[0], {"rotate": {"axis": "z", "point": [0.0, 0.0, 0.0], "angle": angle}}]
+    cutter = _bayonet_lug(0.3)  # the recess stays at the seated lug; only the channel side follows ``angle``
+    return _bayonet_tube() - swept_volume(cutter, path=path, step=0.25)
+
+
+def hinge_leaf() -> m3d.Manifold:
+    """A 30 mm long, 2 mm thick leaf, seated along +X, hinged on the Z axis."""
+    return box(0.5, -1.0, 0, 30.0, 1.0, 10)
+
+
+def _hinge_back_wall() -> m3d.Manifold:
+    return box(0, 1.3, 0, 32, 5, 10)
+
+
+def hinge_frame_lip() -> m3d.Manifold:
+    """BAD: a front lip at x 24-32 mm, 0.3 mm in front of the closed leaf. Clear when closed; the leaf's end hits it."""
+    return _hinge_back_wall() + box(24, -4, 0, 32, -1.3, 10)
+
+
+def hinge_frame_clear() -> m3d.Manifold:
+    """FIXED: the lip starts beyond the leaf's swing radius (30.02 mm)."""
+    return _hinge_back_wall() + box(30.6, -4, 0, 34, -1.3, 10)
+
+
 def all_examples() -> dict[str, m3d.Manifold]:
     """Every synthetic mesh by file stem."""
     return {
@@ -172,4 +231,11 @@ def all_examples() -> dict[str, m3d.Manifold]:
         "post_face_down": post_face_down(),
         "post_on_edge": post_on_edge(),
         "insert_on_edge": insert_on_edge(),
+        "bayonet_plug": bayonet_plug(),
+        "bayonet_socket_seated_only": bayonet_socket_seated_only(),
+        "bayonet_socket_swept": bayonet_socket_swept(),
+        "bayonet_socket_mirrored": bayonet_socket_swept(-90.0),
+        "hinge_leaf": hinge_leaf(),
+        "hinge_frame_lip": hinge_frame_lip(),
+        "hinge_frame_clear": hinge_frame_clear(),
     }

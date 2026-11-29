@@ -49,9 +49,23 @@ def check_insertion(
     moving: Path_,
     fixed: Paths,
     direction: Annotated[
-        str, Field(description="Motion direction during assembly: x, -x, y, -y, z, -z, or 'dx,dy,dz'.")
-    ] = "-z",
-    travel: Annotated[Mm, Field(description="Path length before the seated pose; must start outside.")] = 20.0,
+        str | None,
+        Field(
+            description="Straight path: motion direction during assembly (x, -x, y, -y, z, -z or 'dx,dy,dz'). Default -z."
+        ),
+    ] = None,
+    travel: Annotated[
+        Mm | None, Field(description="Straight path: length before the seated pose; must start outside. Default 20.")
+    ] = None,
+    path: Annotated[
+        list[dict] | None,
+        Field(
+            max_length=20,
+            description="Multi-leg path instead of direction/travel, in assembly order, ending at the seated pose. "
+            "Legs: {'translate': {'direction': '-z', 'distance': 25}} or "
+            "{'rotate': {'axis': 'z', 'point': [0, 0, 0], 'angle': 90}} (degrees, right-handed).",
+        ),
+    ] = None,
     step: Annotated[Mm, Field(description="Step along the path.")] = 0.25,
     grow: Annotated[float, Field(allow_inf_nan=False, ge=0, le=2, description="FDM over-size (mm).")] = 0.1,
     grow_mode: Literal["inplane", "full"] = "inplane",
@@ -61,12 +75,22 @@ def check_insertion(
     ] = [],  # noqa: B006 - pydantic copies defaults
     max_snap_length: Annotated[Mm, Field(description="Longest overlap allowed inside a snap region.")] = 12.0,
 ) -> dict:
-    """Sweep the moving part (given in its SEATED pose) along a straight insertion path into the fixed part(s).
+    """Sweep the moving part (given in its SEATED pose) along its insertion path into the fixed part(s).
+
+    The path is straight (direction, travel) or a list of translate / rotate legs (bayonets, hinges, slide-then-drop).
 
     Reports the overlap at every step and the seated-pose-only result next to the path result. seated_only_pass
     true with pass false means the part is clear when seated but cannot travel there.
     """
-    argv = ["insertion", moving, *fixed, f"--direction={direction}", "--travel", _f(travel), "--step", _f(step)]
+    argv = ["insertion", moving, *fixed, "--step", _f(step)]
+    if direction is not None:
+        argv.append(f"--direction={direction}")
+    if travel is not None:
+        argv += ["--travel", _f(travel)]
+    if path is not None:
+        import json
+
+        argv += ["--path", json.dumps(path)]
     argv += ["--grow", _f(grow), "--grow-mode", grow_mode, "--max-snap-length", _f(max_snap_length)]
     for box in allow:
         argv += ["--allow", box]

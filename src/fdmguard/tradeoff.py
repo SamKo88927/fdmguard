@@ -89,6 +89,13 @@ def _gate_value(value: Any, base: Path, notes: list[str]) -> str:
     return "UNVERIFIED"
 
 
+def _spec_path(path, base: Path):
+    """A path in an options file: a list of legs, or a file name relative to the options file."""
+    if isinstance(path, str) and path.strip()[:1] not in "[{":
+        return str(base / path)
+    return path
+
+
 def run_check_spec(spec: dict, base: Path) -> tuple[bool, str]:
     """Run a check described in the options file. Paths are relative to the file."""
     from .geometry import load_mesh
@@ -108,6 +115,9 @@ def run_check_spec(spec: dict, base: Path) -> tuple[bool, str]:
             float(spec.get("step", 0.25)),
             float(spec.get("grow", 0.1)),
             allowed,
+            spec.get("grow_mode", "inplane"),
+            float(spec.get("max_snap_length", 12.0)),
+            path=_spec_path(spec.get("path"), base),
         )
         return (
             r.passed,

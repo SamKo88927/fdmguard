@@ -56,6 +56,13 @@ failing option still belongs in the trade-off table as "gated out". Exit code
    `--allow name:x0,y0,z0,x1,y1,z1`. The tool prints the seated-only result
    next to the path result: if seated passes and the path fails, the part
    cannot be assembled. Every option that changes a mating part needs its own run.
+   If the part twists, swings or moves in more than one step (bayonet, hinge,
+   slide then drop), give the real motion with `--path` (legs in assembly
+   order, ending seated):
+   ```sh
+   fdmguard insertion plug.stl socket.stl --path '[{"translate": {"direction": "-z", "distance": 25}}, {"rotate": {"axis": "z", "point": [0, 0, 0], "angle": 90}}]'
+   ```
+   Do not approximate a rotation with a straight move.
 2. **necks** (every part you split or trimmed)
    ```sh
    fdmguard necks part.stl            # erosion r = 0.7 mm
@@ -131,8 +138,8 @@ it, or add hardware on your own because it lowers support use.
 
 ## Limits (say these when they apply)
 
-- Straight-line insertion paths only (one direction). Rotations and multi-leg
-  paths need several runs.
+- Insertion paths are straight moves and rotations about fixed axes (`--path`).
+  Screw motions (rotate and advance together) are not supported.
 - In-plane grow is an approximation of FDM over-size. It is not a print simulation.
 - Necks use a voxel grid: accuracy about half the pitch (0.025 mm by default).
 - Hole detection only finds round holes whose axis is along `--up`.
