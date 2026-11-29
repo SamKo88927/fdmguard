@@ -2,6 +2,8 @@
 
 <!-- mcp-name: io.github.SamKo88927/fdmguard -->
 
+[![SamKo88927/fdmguard MCP server](https://glama.ai/mcp/servers/SamKo88927/fdmguard/badges/score.svg)](https://glama.ai/mcp/servers/SamKo88927/fdmguard)
+
 **A part that prints beautifully but cannot be assembled (or falls over mid-print) is a failed part. Function first, print quality second.**
 
 Judge every print choice by **function first** (does it assemble, stay on the
