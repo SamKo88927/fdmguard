@@ -58,7 +58,8 @@ Python >= 3.10. Dependencies: manifold3d, trimesh, numpy, shapely, scipy, pyyaml
 ## Checks
 
 Exit codes for every command: `0` PASS, `1` FAIL, `2` bad input (missing file,
-open or empty mesh). A bad input is never reported as a pass.
+open or empty mesh). A bad input is never reported as a pass. Every command
+also accepts `--json` for machine-readable output (for agents and CI).
 
 ### `insertion`: sweep the real assembly path
 
@@ -286,12 +287,13 @@ table instead of deciding silently.
 - Strips and holes use horizontal layer sections in the chosen up axis.
 - Meshes must be closed manifold solids.
 
-See [docs/PRIOR_ART.md](docs/PRIOR_ART.md) for related tools. The pieces are
+See [docs/DESIGN.md](docs/DESIGN.md) for goals, non-goals, key decisions and the roadmap, and
+[docs/PRIOR_ART.md](docs/PRIOR_ART.md) for related tools. The pieces are
 known techniques; this project is a small, focused combination of them.
 
 ## 繁體中文摘要
 
-**印得漂亮但組不起來（或印到一半倒下）的零件，就是失敗的零件。功能優先，列印品質其次。** 先看功能（組得進去、能動、
+**印得漂亮但裝不起來、或印到一半倒掉，就是失敗的零件。先顧能用，再顧印得好。** 先看功能（裝得進去、印的時候不會倒、能動、
 夾得住、拿起來不會斷），再看列印品質（支撐、平面、孔圓度）。拆件、換方向、
 加接頭都是取捨。比較時一定要包含「維持原作者幾何不變」這個選項，把所有
 選項放在同一張表，讓人來決定。

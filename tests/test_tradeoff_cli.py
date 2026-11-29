@@ -163,3 +163,45 @@ def test_cli_bad_input_exit_2(tmp_path):
         "solid x\nfacet normal 0 0 1\nouter loop\nvertex 0 0 0\nvertex 1 0 0\nvertex 0 1 0\nendloop\nendfacet\nendsolid x\n"
     )
     assert main(["necks", str(open_mesh)]) == 2
+
+
+def _json_out(capsys, argv):
+    import json
+
+    code = main(argv)
+    return code, json.loads(capsys.readouterr().out)
+
+
+def test_json_stability(meshes, capsys):
+    code, d = _json_out(capsys, ["stability", str(meshes / "post_on_edge.stl"), "--json"])
+    assert code == 1 and d["pass"] is False and d["failures"]
+    code, d = _json_out(capsys, ["stability", str(meshes / "post_face_down.stl"), "--json"])
+    assert code == 0 and d["pass"] is True and d["first_layer_contact"] > 100
+
+
+def test_json_holes(meshes, capsys):
+    code, d = _json_out(
+        capsys, ["holes", "--pin", "1.75", "--fit", "slip", str(meshes / "pin_block_d1.90.stl"), "--json"]
+    )
+    assert code == 1 and d["status"] == "FAIL"
+    code, d = _json_out(
+        capsys, ["holes", "--pin", "1.75", "--fit", "slip", str(meshes / "pin_block_d2.10.stl"), "--json"]
+    )
+    assert code == 0 and d["status"] == "PASS" and d["holes"]
+    code, d = _json_out(capsys, ["holes", "--pin", "1.75", "--fit", "slip", "--json"])
+    assert code == 0 and abs(d["recommended"]["slip"] - 2.1) < 1e-9
+
+
+def test_json_holes_nothing_checked_is_not_pass(meshes, capsys):
+    code, d = _json_out(capsys, ["holes", "--pin", "1.75", "--up", "x", str(meshes / "pin_block_d2.10.stl"), "--json"])
+    assert code == 1 and d["pass"] is False
+
+
+def test_json_tradeoff(capsys):
+    from pathlib import Path
+
+    yaml_path = Path(__file__).resolve().parents[1] / "examples" / "tradeoff_block.yaml"
+    code, d = _json_out(capsys, ["tradeoff", str(yaml_path), "--json"])
+    assert code == 0 and d["recommended"] == "original"
+    status = {o["name"]: o["function_gates"] for o in d["options"]}
+    assert status["diagonal, min support"] == "FAIL"

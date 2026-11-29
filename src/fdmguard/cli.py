@@ -15,6 +15,15 @@ from . import __version__
 EXIT_PASS, EXIT_FAIL, EXIT_USAGE = 0, 1, 2
 
 
+def _plain(o):
+    """json.dumps default: numpy scalars and arrays to plain Python values."""
+    if hasattr(o, "tolist"):
+        return o.tolist()
+    if hasattr(o, "item"):
+        return o.item()
+    return str(o)
+
+
 def _vec(text: str) -> list[float]:
     named = {"x": [1, 0, 0], "-x": [-1, 0, 0], "y": [0, 1, 0], "-y": [0, -1, 0], "z": [0, 0, 1], "-z": [0, 0, -1]}
     t = text.strip().lower()
@@ -96,6 +105,10 @@ def cmd_holes(a) -> int:
     from .holes import check_holes, format_holes, recommend, recommend_table
 
     if not a.meshes:
+        if a.json:
+            fits = [a.fit] if a.fit else ["press", "slip", "peg", "screw-clearance", "screw-tap"]
+            print(json.dumps({"pin": a.pin, "recommended": {f: round(recommend(a.pin, f), 3) for f in fits}}, indent=2))
+            return EXIT_PASS
         print(recommend_table(a.pin))
         if a.fit:
             print(f"\n{a.fit}: draw the hole at {recommend(a.pin, a.fit):.2f} mm")
@@ -106,11 +119,23 @@ def cmd_holes(a) -> int:
     worst = EXIT_PASS
     for p in a.meshes:
         need, holes = check_holes(load_mesh(p), a.pin, fit, a.up, a.layer)
-        print(format_holes(need, holes, a.pin, fit, Path(p).name))
-        if not holes:
-            print("NOTHING CHECKED: no round holes found along --up. Check --up; this is not a pass.")
-            worst = EXIT_FAIL
-        elif any(not h.ok for h in holes):
+        status = "NOTHING_CHECKED" if not holes else ("FAIL" if any(not h.ok for h in holes) else "PASS")
+        if a.json:
+            d = {
+                "mesh": Path(p).name,
+                "status": status,
+                "pass": status == "PASS",
+                "fit": fit,
+                "pin": a.pin,
+                "need_diameter": need,
+                "holes": [vars(h) for h in holes],
+            }
+            print(json.dumps(d, indent=2, default=_plain))
+        else:
+            print(format_holes(need, holes, a.pin, fit, Path(p).name))
+            if status == "NOTHING_CHECKED":
+                print("NOTHING CHECKED: no round holes found along --up. Check --up; this is not a pass.")
+        if status != "PASS":
             worst = EXIT_FAIL
     return worst
 
@@ -122,7 +147,12 @@ def cmd_stability(a) -> int:
     worst = EXIT_PASS
     for p in a.meshes:
         r = check_stability(load_mesh(p), a.up, a.min_contact, a.max_slenderness, a.warn_slenderness)
-        print(format_result(r, Path(p).name))
+        if a.json:
+            d = {"mesh": Path(p).name, "pass": r.passed, **vars(r), "first_layer_contact": r.first_layer}
+            d["contact"] = {f"{z:g}": v for z, v in r.contact.items()}
+            print(json.dumps(d, indent=2, default=_plain))
+        else:
+            print(format_result(r, Path(p).name))
         if not r.passed:
             worst = EXIT_FAIL
     return worst
@@ -133,6 +163,29 @@ def cmd_tradeoff(a) -> int:
 
     opts, limits, metrics = load_options(a.options)
     d = decide(opts, limits, metrics)
+    if a.json:
+        out = {
+            "pass": d.recommended is not None,
+            "recommended": d.recommended.name if d.recommended else None,
+            "reason": d.reason,
+            "passing": [o.name for o in d.passing],
+            "options": [
+                {
+                    "name": o.name,
+                    "original": o.original,
+                    "geometry_change": o.geometry_change,
+                    "extra_hardware": o.extra_hardware,
+                    "function_gates": o.gate_status(limits),
+                    "gates": o.gates,
+                    "metrics": o.metrics,
+                    "notes": o.gate_notes,
+                }
+                for o in opts
+            ],
+            "table": d.table,
+        }
+        print(json.dumps(out, indent=2, default=_plain))
+        return EXIT_PASS if d.recommended else EXIT_FAIL
     print(d.table)
     print()
     print("Recommendation: " + (d.recommended.name if d.recommended else "none"))
@@ -198,6 +251,7 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--fit", choices=["press", "slip", "peg", "screw-clearance", "screw-tap"])
     s.add_argument("--up", default="z", help="hole axis / build direction (default z)")
     s.add_argument("--layer", type=float, default=0.2)
+    s.add_argument("--json", action="store_true")
     s.set_defaults(func=cmd_holes)
 
     s = sub.add_parser("stability", help="bed contact and toppling screen for a mesh in print orientation")
@@ -206,10 +260,12 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--min-contact", type=float, default=20.0, help="minimum first-layer contact in mm^2 (default 20)")
     s.add_argument("--max-slenderness", type=float, default=10.0, help="fail above height / contact width (default 10)")
     s.add_argument("--warn-slenderness", type=float, default=5.0, help="warn above height / contact width (default 5)")
+    s.add_argument("--json", action="store_true")
     s.set_defaults(func=cmd_stability)
 
     s = sub.add_parser("tradeoff", help="compare print options: function gates first, then print metrics")
     s.add_argument("options", help="YAML or JSON options file")
+    s.add_argument("--json", action="store_true")
     s.set_defaults(func=cmd_tradeoff)
     return p
 
