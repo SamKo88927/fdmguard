@@ -82,7 +82,7 @@ $ fdmguard holes --pin 1.75 --fit slip --json
 {
   "schema_version": 1,
   "tool": "fdmguard",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "check": "holes",
   "status": "PASS",
   "pass": true,
@@ -98,7 +98,7 @@ $ fdmguard stability nope.stl --json
 {
   "schema_version": 1,
   "tool": "fdmguard",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "check": "stability",
   "status": "ERROR",
   "pass": false,

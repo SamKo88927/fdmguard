@@ -2,10 +2,10 @@
 
 | Field | Value |
 |---|---|
-| Status | Draft (describes v0.4.0, alpha) |
+| Status | Draft (describes v0.4.1, alpha) |
 | Author | Sam Ko |
 | Created | 2026-11-29 |
-| Last updated | 2026-11-29 (0.4.0) |
+| Last updated | 2026-11-29 (0.4.1) |
 | Discussion | GitHub issues (after the repository is public) |
 
 ## 1. Summary
@@ -254,11 +254,15 @@ tangential stop) is not grown, as in D2. Tests at the clearance boundary
 bore, a square pin and a wide flat face. `--grow-mode full` still uses a
 Minkowski sum for every leg.
 
-**D6. Use only synthetic examples.**
-Context: the failures happened on third-party geometry. Decision: every
-example, test and figure is generated in code (`synthetic.py`). Consequence:
-the repository has no licensing problems with third-party models, and every
-case can be reproduced. The cost is that the examples are less realistic.
+**D6. Synthetic examples first; real models only with a redistributable licence.**
+Context: the failures happened on third-party geometry whose licence does not
+allow redistribution. Decision: every failure case, test and figure is
+generated in code (`synthetic.py`). Real models are added only when their
+licence allows redistribution and modification, with the licence file, the
+source commit and a script that reproduces the meshes. The first is the BOSL2
+hinge (BSD-2-Clause) in `examples/real/bosl2_hinge`. Consequence: no licensing
+problems, every case can be reproduced, and at least one result is on a model
+people actually print.
 
 ## 9. Alternatives considered
 
@@ -287,7 +291,7 @@ See [PRIOR_ART.md](PRIOR_ART.md) for the survey.
 
 ## 11. Test plan
 
-- Unit and CLI tests (70 test functions, 80 test cases, including the MCP server through an in-process client) cover each check, with
+- Unit and CLI tests (74 test functions, 84 test cases, including the MCP server through an in-process client) cover each check, with
   a failing and a passing synthetic case for F1-F5. They also cover the
   exit-code contract (PASS, FAIL, bad input, nothing checked) and the
   trade-off ranking rules.
@@ -303,8 +307,9 @@ See [PRIOR_ART.md](PRIOR_ART.md) for the survey.
 | 0.1 alpha | Six checks; synthetic reproductions of F1-F5; exit-code contract; skill; CI green on every supported Python version. |
 | 0.2 alpha | One versioned JSON document per call on every subcommand (docs/JSON.md); bundled skill with `fdmguard skill --install`; automated PyPI releases. |
 | 0.3 alpha | MCP server (`fdmguard serve`) listed in the MCP Registry; strict JSON. |
-| 0.4 alpha (current) | Rotation and multi-leg insertion paths (`--path`), with bayonet and hinge cases. |
-| 0.x beta | at least one public, licensed real-world example; hole and clearance defaults compared with calibration prints on at least two printers; at least one outside user report. |
+| 0.4 alpha | Rotation and multi-leg insertion paths (`--path`), with bayonet and hinge cases. |
+| 0.4.1 alpha (current) | Real-model example (BOSL2 hinge); calibration print for issue #3; `holes --min-depth`. |
+| 0.x beta | ~~at least one public, licensed real-world example~~ (done in 0.4.1: BOSL2 hinge); hole and clearance defaults compared with calibration prints on at least two printers; at least one outside user report. |
 | 1.0 stable | Stable CLI flags and JSON schema with a deprecation policy; documented performance limits (mesh size and number of steps). |
 
 ## 13. Compatibility

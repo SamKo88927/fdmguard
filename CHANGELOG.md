@@ -4,6 +4,24 @@ All notable changes are recorded here. Versions follow
 [semantic versioning](https://semver.org/); before 1.0, minor versions may
 change CLI flags and output formats.
 
+## 0.4.1 - 2026-11-29
+
+### Added
+
+- Real-model example (#2): the BOSL2 "Basic hinge" (BSD-2-Clause) in
+  `examples/real/bosl2_hinge`, with its licence, source commit, a script that
+  reproduces the STLs, and checked results. The default 1.75 mm pin hole
+  passes an exact CAD check but fails fdmguard's FDM checks; `pin_diam=2.1`
+  passes.
+- Calibration print for issue #3 in `examples/calibration`: a numbered
+  three-part print and a results sheet.
+
+### Fixed
+
+- `holes` counted the inside of engraved text (for example a "0") as a pin
+  hole. Round recesses shallower than `--min-depth` (default 1 mm) are now
+  ignored; also available in the MCP `check_holes` tool.
+
 ## 0.4.0 - 2026-11-29
 
 ### Added

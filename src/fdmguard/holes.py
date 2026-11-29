@@ -50,8 +50,13 @@ class Hole:
     ok: bool | None = None
 
 
-def find_holes(solid: m3d.Manifold, up: str = "z", layer: float = 0.2, circularity: float = 0.9) -> list[Hole]:
-    """Circular holes whose axis is along the up axis, found from layer sections."""
+def find_holes(
+    solid: m3d.Manifold, up: str = "z", layer: float = 0.2, circularity: float = 0.9, min_depth: float = 1.0
+) -> list[Hole]:
+    """Circular holes whose axis is along the up axis, found from layer sections.
+
+    Holes shallower than ``min_depth`` (for example the inside of an engraved "0") are ignored.
+    """
     check_solid(solid)
     part = up_axis_transform(solid, up)
     holes: dict[tuple[int, int], Hole] = {}
@@ -73,14 +78,15 @@ def find_holes(solid: m3d.Manifold, up: str = "z", layer: float = 0.2, circulari
                 else:
                     h.diameter = min(h.diameter, d)
                     h.z1 = float(z)
-    return sorted(holes.values(), key=lambda h: (h.cx, h.cy))
+    deep = [h for h in holes.values() if h.z1 - h.z0 + layer >= min_depth - 1e-9]
+    return sorted(deep, key=lambda h: (h.cx, h.cy))
 
 
 def check_holes(
-    solid: m3d.Manifold, pin: float, fit: str, up: str = "z", layer: float = 0.2
+    solid: m3d.Manifold, pin: float, fit: str, up: str = "z", layer: float = 0.2, min_depth: float = 1.0
 ) -> tuple[float, list[Hole]]:
     need = recommend(pin, fit)
-    holes = find_holes(solid, up, layer)
+    holes = find_holes(solid, up, layer, min_depth=min_depth)
     for h in holes:
         h.ok = h.diameter >= need - TOL
     return need, holes

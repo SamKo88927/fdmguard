@@ -125,9 +125,12 @@ def check_holes(
     fit: Literal["press", "slip", "peg", "screw-clearance", "screw-tap"] | None = None,
     meshes: Annotated[list[str], Field(max_length=50, description="Optional meshes to check round holes in.")] = [],  # noqa: B006
     up: Axis = "z",
+    min_depth: Annotated[
+        float, Field(allow_inf_nan=False, ge=0, le=100, description="Ignore round holes shallower than this (mm).")
+    ] = 1.0,
 ) -> dict:
     """Recommend the printed hole size for a fit; with meshes, also flag round holes (axis along up) that are too small."""
-    argv = ["holes", "--pin", _f(pin), "--up", up]
+    argv = ["holes", "--pin", _f(pin), "--up", up, "--min-depth", _f(min_depth)]
     if fit:
         argv += ["--fit", fit]
     return run_json([*argv, *meshes])

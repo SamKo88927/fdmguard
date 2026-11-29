@@ -33,5 +33,7 @@ jobs:
         run: uv run pytest -q
       - name: Examples (bad cases must fail, fixed cases must pass)
         run: sh examples/run_examples.sh
+      - name: Real-model example (BOSL2 hinge)
+        run: sh examples/real/bosl2_hinge/run.sh
       - name: Build
         run: uv build

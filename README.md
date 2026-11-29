@@ -227,6 +227,8 @@ fdmguard holes --pin 1.75 --fit slip part.stl    # also check round holes in a m
 Mesh checking finds circular holes whose axis is along `--up` from layer
 sections (circularity >= 0.9) and flags holes smaller than the recommendation.
 If no round hole is found, the result is "nothing checked" (exit 1), not a pass.
+Round recesses shallower than `--min-depth` (1 mm), such as the inside of an
+engraved "0", are ignored.
 Calibrate these values with a test print on your own printer.
 
 ### `stability`: printable without toppling
@@ -317,6 +319,22 @@ Checks run:
 Recommendation: original
 'original' is the least-change option that passes every function gate. Also passing: reorient (same geometry). They change more or are not better on every print metric. This is a suggestion. Show this table to a human and let them decide.
 ```
+
+## Real-model example: BOSL2 hinge
+
+[examples/real/bosl2_hinge](https://github.com/SamKo88927/fdmguard/blob/main/examples/real/bosl2_hinge/README.md)
+runs the checks on the "Basic hinge" from [BOSL2](https://github.com/BelfrySCAD/BOSL2)
+(BSD-2-Clause), a widely used OpenSCAD library. With its default, the hinge's
+filament-pin hole is drawn at 1.75 mm for a 1.75 mm pin. An exact CAD
+interference check passes; fdmguard's pin push-in sweep (0.1 mm FDM grow) and
+`holes` both fail it. With `pin_diam=2.1` both pass. The hinge swing is clear.
+
+## Calibration print
+
+[examples/calibration](https://github.com/SamKo88927/fdmguard/blob/main/examples/calibration/README.md)
+has a numbered three-part print (hole rows for filament pins, M3 clearance, M3
+pilot, printed peg and key fits, horizontal holes) and a results sheet. Post
+results on issue #3 to help calibrate the defaults.
 
 ## Examples and tests
 

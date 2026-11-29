@@ -205,7 +205,7 @@ def cmd_holes(a) -> int:
     fit = a.fit or "slip"
     worst, results = EXIT_PASS, []
     for p in a.meshes:
-        need, holes = check_holes(load_mesh(p), a.pin, fit, a.up, a.layer)
+        need, holes = check_holes(load_mesh(p), a.pin, fit, a.up, a.layer, a.min_depth)
         status = "NOTHING_CHECKED" if not holes else ("FAIL" if any(not h.ok for h in holes) else "PASS")
         if a.json:
             results.append(
@@ -370,6 +370,9 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--fit", choices=["press", "slip", "peg", "screw-clearance", "screw-tap"])
     s.add_argument("--up", default="z", help="hole axis / build direction (default z)")
     s.add_argument("--layer", type=float, default=0.2)
+    s.add_argument(
+        "--min-depth", type=float, default=1.0, help="ignore round holes shallower than this, e.g. engraved text (mm)"
+    )
     s.add_argument("--json", action="store_true")
     s.set_defaults(func=cmd_holes)
 

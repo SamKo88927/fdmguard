@@ -142,5 +142,6 @@ it, or add hardware on your own because it lowers support use.
   Screw motions (rotate and advance together) are not supported.
 - In-plane grow is an approximation of FDM over-size. It is not a print simulation.
 - Necks use a voxel grid: accuracy about half the pitch (0.025 mm by default).
-- Hole detection only finds round holes whose axis is along `--up`.
+- Hole detection only finds round holes whose axis is along `--up`, at least
+  `--min-depth` (1 mm) deep.
 - All tolerances are starting points. Calibrate with real prints.

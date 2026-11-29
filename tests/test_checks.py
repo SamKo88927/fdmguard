@@ -216,3 +216,12 @@ def test_snap_depth_warning():
     r = sweep(s.insert_with_snap_tab(), s.socket_snap(), [s.SNAP_TAB_BOX], warn_snap_depth=0.5)
     assert r.passed and any("deep" in w for w in r.warnings)
     assert not any("deep" in w for w in sweep(s.insert_with_snap_tab(), s.socket_snap(), [s.SNAP_TAB_BOX]).warnings)
+
+
+def test_holes_ignore_shallow_round_recesses():
+    """The inside of an engraved '0' (0.6 mm deep) is not a pin hole; a through hole still is."""
+    block = s.pin_block(1.90) - s.cylinder_z(4, 4, 7.4, 9, 1.3)  # shallow round recess on the top face
+    _, holes = check_holes(block, 1.75, "slip")
+    assert len(holes) == 1 and holes[0].diameter < 2.0
+    _, holes0 = check_holes(block, 1.75, "slip", min_depth=0)
+    assert len(holes0) == 2

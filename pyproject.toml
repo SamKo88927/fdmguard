@@ -1,6 +1,6 @@
 [project]
 name = "fdmguard"
-version = "0.4.0"
+version = "0.4.1"
 description = "Function-first checks for 3D-printed parts: insertion-path sweep, thin necks, thin strips, hole fits, bed-contact stability, and an option trade-off table."
 readme = "README.md"
 license = "Apache-2.0"
@@ -47,3 +47,7 @@ target-version = "py310"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
+[tool.hatch.build.targets.sdist]
+# Keep the source package small: example meshes live in the repository, not on PyPI.
+exclude = ["examples/real/**/stl", "examples/calibration/out", "examples/calibration/plate.png", "docs/*.png"]
