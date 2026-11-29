@@ -37,7 +37,8 @@ Only `PASS` counts as a pass. `NOTHING_CHECKED` and `UNVERIFIED` are never passe
 
 ## Per-check fields
 
-All lengths are in mm, areas in mm², volumes in mm³.
+All lengths are in mm, areas in mm², volumes in mm³. The output is strict JSON: a number that is
+not finite (for example `slenderness` when nothing touches the bed) is `null`.
 
 **insertion**: `moving`, `fixed` (file names), `seated_only_pass`,
 `start_clear`, `direction`, `travel`, `step`, `grow`, `steps` (list of

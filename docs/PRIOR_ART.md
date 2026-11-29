@@ -20,7 +20,8 @@ all exist. We did not find an open tool that combines these specific pieces:
 - packaging as a skill for coding agents.
 
 The closest tool in purpose is cadclaw (validation gates for agent-driven
-CAD). It checks the assembled pose and says it does not sweep motion; see below.
+CAD). Its README describes interference checks on the placed assembly and a
+static kinematics module; it does not describe an insertion-path check. See below.
 
 Treat this as "a small, focused combination", not as a new algorithm.
 
@@ -31,21 +32,21 @@ Treat this as "a small, focused combination", not as a new algorithm.
 | [yapCAD collision module](https://yapcad.readthedocs.io/en/stable/api/yapcad.collision.html) (MIT) | Pairwise collision checks for yapCAD assemblies (BREP via pythonocc, trimesh mesh fallback, AABB). Has an `InterfaceRegistry` for expected overlaps such as gears and threads. | Expected-overlap registry is similar in spirit to our snap allow-list. Its docs do not describe swept or path checks. | yes |
 | [python-fcl](https://github.com/BerkeleyAutomation/python-fcl) | Python bindings for FCL. Supports continuous collision ("do two models overlap during motion", with time of contact). | A boolean / time-of-contact answer for a motion. It does not give overlap volume per step, FDM grow, or allowed regions. Could be a faster backend later. | yes |
 | [@casys/mcp-dfm](https://jsr.io/@casys/mcp-dfm) (MIT) | MCP server for STEP files: envelope, overhangs, sampled inward-normal minimum wall thickness. States that it does not apply FDM/SLA/SLS rules. | Agent-facing DFM checks. No assembly, insertion or hole-fit checks. | yes |
-| [cadclaw](https://pypi.org/project/cadclaw/) (MIT, 0.10.0) | Validation gates for agent-driven CAD: inventory, interference ("BRep boolean intersection, not just bbox"), adjacency, dimensional, orientation, floating parts, tolerance, disassembly and others. | **Closest in purpose**: gates that stop a coding agent from breaking a CAD model. Its interference gate checks the placed (assembled) pose. Its docs say the kinematics module "does not sweep range of motion or check clearance through travel", and that it does not prove the physical build matches the CAD. fdmguard's insertion sweep, FDM grow, printed-layer checks and function-first trade-off table are not in its gate list. Complementary. | yes |
-| [FreeCAD Animate workbench collision detector](https://jirivalasek.github.io/Animate/Guide/collision_detector.html) | Third-party FreeCAD workbench. Finds collisions between a set of objects by bounding-box overlap, zero shape distance or intersection volume. | A pairwise check at the current pose. The guide page does not describe checking along a motion path. GUI, not a CLI/agent check. | yes |
+| [cadclaw](https://pypi.org/project/cadclaw/) (MIT, 0.10.0) | Validation gates for agent-driven CAD (STEP): inventory, interference ("Solid-solid overlaps. BRep boolean intersection, not just bbox."), adjacency, dimensional, orientation, floating parts, tolerance stacking, disassembly ("Sequenced part removal, radial exploded views, animation frame export.") and others. | **Closest in purpose**: gates that stop a coding agent from breaking a CAD model. Its interference gate checks the placed (assembled) solids. Its kinematics module is "Static analysis only; it does not sweep range of motion or check clearance through travel." Its disassembly gate orders parts and computes radial explosion vectors; its docs do not describe an interference check along a removal or insertion path. It also states that it does not prove the physical build matches the CAD. FDM grow, printed-layer checks (necks, strips), bed stability and a function-first trade-off table are not in its gate list. Complementary. Compared from its PyPI/GitHub README only; the code was not inspected. | yes |
+| [FreeCAD Animate workbench collision detector](https://jirivalasek.github.io/Animate/Guide/collision_detector.html) | Third-party FreeCAD workbench that moves objects along trajectories for animations. Its collision detector "is able to find collisions between a set of objects" (bounding-box overlap, zero shape distance or intersection volume) and is run on demand from the tree view. | A pairwise check of every object pair at the current pose. Its guide and README do not say it runs at each animation step. GUI, not a CLI/agent check. | yes |
 | [CadQuery assemblies](https://cadquery.readthedocs.io/en/latest/assy.html) | Assembly constraints (point, axis, plane) solved numerically; STEP export. | Modelling only. The page describes no interference or collision check. | yes |
 | [tolerance-test-parametric](https://github.com/argoolsbee/tolerance-test-parametric) (GPL-3.0), [printer-agnostic clearance test gist](https://gist.github.com/glsorre/aecdf84179a1fd6706fed2924907d7bc) (licence not stated) | OpenSCAD test prints: pegs and holes printed parallel and perpendicular to the bed; a rotor-in-shell clearance set. Fit is judged by hand. | Calibration prints for the hole table. Complementary: use them to tune our defaults. | yes |
 | [Small-hole calibration notes (2011)](https://softsolder.com/2011/11/25/thing-o-matic-small-hole-calibration/) | A printed small-hole calibration plate, measured with drill bits and calipers, to tune a hole-size adjustment. | An early public example of the "FDM holes print small" rule of thumb. | yes |
 
 ## Commercial CAD (for reference, not open)
 
-Interference detection along motion is standard in commercial CAD:
+Interference detection is standard in commercial CAD, and some tools document it during driven motion:
 [SolidWorks motion-study interference detection](https://help.solidworks.com/2019/english/SolidWorks/motionstudies/t_detecting_interference_motion.htm),
 [Autodesk Inventor collision detection](https://help.autodesk.com/cloudhelp/2014/ENU/Inventor/files/GUID-4499BD14-8D49-4389-A804-1F8668C2418B.htm),
 [Onshape interference detection](https://cad.onshape.com/help/Content/View/interference_detection.htm).
 Inventor's page describes collision detection while driving a constraint:
 "If collision is detected, a message displays and the motion stops." Onshape's
-page describes interference detection on the model as it is, with no motion.
+page describes interference detection "in a Part Studio or Assembly" and says nothing about motion.
 The SolidWorks page did not render without JavaScript, so its details are
 unverified. These are interactive tools inside a CAD session. fdmguard is a
 scriptable mesh check that an agent can run and cite, and it reports the

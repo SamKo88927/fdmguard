@@ -170,7 +170,11 @@ def _json_out(capsys, argv):
 
     code = main(argv)
     out = capsys.readouterr().out
-    doc = json.loads(out)  # exactly one JSON document per invocation
+
+    def reject(name):
+        raise AssertionError(f"non-standard JSON constant {name}")
+
+    doc = json.loads(out, parse_constant=reject)  # exactly one strict JSON document per invocation
     assert doc["schema_version"] == 1 and doc["tool"] == "fdmguard"
     assert doc["exit_code"] == code and doc["pass"] is (code == 0)
     assert doc["status"] == {0: "PASS", 1: "FAIL", 2: "ERROR"}[code]
@@ -264,3 +268,12 @@ def test_skill_install(tmp_path, capsys):
     assert main(["skill", "--install", str(tmp_path), "--force"]) == 0
     capsys.readouterr()
     assert main(["skill"]) == 0 and "fdmguard" in capsys.readouterr().out
+
+
+def test_strict_json_replaces_non_finite():
+    import numpy as np
+
+    from fdmguard.cli import _strict
+
+    v = _strict({"a": float("inf"), "b": [float("nan"), np.float64(1.5), np.bool_(True)], 0.1: (1, 2)})
+    assert v == {"a": None, "b": [None, 1.5, True], "0.1": [1, 2]}

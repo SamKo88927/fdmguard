@@ -242,8 +242,8 @@ case can be reproduced. The cost is that the examples are less realistic.
 | Alternative | Why not chosen |
 |---|---|
 | Interference detection in a CAD tool (SolidWorks, Inventor, Onshape) | Interactive and commercial; an agent cannot run it in a script or cite its result. |
-| FreeCAD Animate collision detector | A GUI check at the current pose; not a path sweep and not a CLI gate. |
-| cadclaw (agent CAD validation gates) | Checks interference at the assembled pose only; its docs say it does not sweep motion. Complementary, not a replacement. |
+| FreeCAD Animate collision detector | A GUI check run on demand at the current pose; its docs do not describe checking along a path. Not a CLI gate. |
+| cadclaw (agent CAD validation gates) | Checks interference of the placed solids; its docs say its kinematics is static and do not describe a path check. Complementary, not a replacement (compared from its README only). |
 | python-fcl continuous collision | Gives a boolean or a time of contact, not an overlap volume per step or allowed regions (see D1). It is a possible faster pre-filter later. |
 | Choose the orientation from slicer support estimates | This is the F5 failure mode. Support percentage alone is a print metric, not a function gate. |
 | Wall-thickness ray casting for thin features | Misses F3 (strips across a layer) and does not detect topology changes (F2). |

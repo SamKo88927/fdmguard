@@ -4,6 +4,14 @@ All notable changes are recorded here. Versions follow
 [semantic versioning](https://semver.org/); before 1.0, minor versions may
 change CLI flags and output formats.
 
+## Unreleased
+
+- `--json` output is strict JSON: non-finite numbers (for example the
+  height / contact width of a part with no bed contact) are `null`, not
+  `Infinity` or `NaN`.
+- `docs/PRIOR_ART.md`: claims about cadclaw, FreeCAD Animate and Onshape
+  narrowed to what their pages state.
+
 ## 0.2.0 - 2026-11-29
 
 ### Changed (breaking for `--json` users)
@@ -24,9 +32,10 @@ change CLI flags and output formats.
 
 ### Docs
 
-- `docs/PRIOR_ART.md`: every linked page was opened and the table corrected;
-  cadclaw added as the closest tool in purpose (it checks the assembled pose,
-  not the insertion path).
+- `docs/PRIOR_ART.md`: linked pages were opened and the table corrected (the
+  SolidWorks page did not render and stays unverified); cadclaw added as the
+  closest tool in purpose. From its README, it checks the placed assembly and
+  does not describe an insertion-path check.
 - PyPI install instructions (0.1.0 on PyPI still showed "not published").
 
 ## 0.1.0 - 2026-11-29

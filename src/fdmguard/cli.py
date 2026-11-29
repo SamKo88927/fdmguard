@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import sys
 from pathlib import Path
 
@@ -21,6 +22,21 @@ def _plain(o):
         return o.tolist()
     if hasattr(o, "item"):
         return o.item()
+    return str(o)
+
+
+def _strict(o):
+    """Recursively make a value strict-JSON safe: numpy to Python, NaN and +-Infinity to None."""
+    if isinstance(o, dict):
+        return {str(k): _strict(v) for k, v in o.items()}
+    if isinstance(o, (list, tuple)):
+        return [_strict(v) for v in o]
+    if hasattr(o, "tolist"):  # numpy arrays and scalars
+        return _strict(o.tolist())
+    if isinstance(o, float) and not math.isfinite(o):
+        return None
+    if o is None or isinstance(o, (bool, int, float, str)):
+        return o
     return str(o)
 
 
@@ -52,7 +68,7 @@ def _emit(check: str, code: int, results: list[dict], **extra) -> int:
         **extra,
         "results": results,
     }
-    print(json.dumps(doc, indent=2, default=_plain))
+    print(json.dumps(_strict(doc), indent=2, allow_nan=False))
     return code
 
 
