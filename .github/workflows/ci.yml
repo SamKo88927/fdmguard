@@ -24,7 +24,8 @@ jobs:
       - uses: astral-sh/setup-uv@v10.4.0
         with:
           python-version: ${{ matrix.python }}
-      - run: uv sync
+          enable-cache: true
+      - run: uv sync --locked
       - name: Lint
         run: |
           uv run ruff check .
